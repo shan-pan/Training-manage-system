@@ -47,7 +47,7 @@ file:
     video-dir: uploads/video
     image-dir: uploads/img
     avatar-dir: uploads/avatar
-  # 孤儿文件清理：每天 03:30，删除超过 24 小时且未被业务表引用的文件
+  # 文件清理：每天 03:30，删除超过 24 小时且未被业务表引用的文件
   cleanup:
     retention-hours: 24
     cron: "0 30 3 * * ?"
