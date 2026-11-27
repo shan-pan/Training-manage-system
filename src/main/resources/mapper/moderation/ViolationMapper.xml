@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.moderation.mapper.ViolationMapper">
+
+    <resultMap id="ContextResultMap" type="com.company.training.modules.moderation.entity.ContextViolation">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="uid" property="uid" jdbcType="BIGINT"/>
+        <result column="role" property="role" jdbcType="INTEGER"/>
+        <result column="reference_id" property="referenceId" jdbcType="BIGINT"/>
+        <result column="conclusion_type" property="conclusionType" jdbcType="INTEGER"/>
+        <result column="context_subtype_Id" property="contextSubtypeId" jdbcType="INTEGER"/>
+        <result column="msg" property="msg" jdbcType="VARCHAR"/>
+        <result column="keyword" property="keyword" jdbcType="VARCHAR"/>
+        <result column="context" property="context" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <resultMap id="ImageResultMap" type="com.company.training.modules.moderation.entity.ImageViolation">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="uid" property="uid" jdbcType="BIGINT"/>
+        <result column="role" property="role" jdbcType="INTEGER"/>
+        <result column="reference_id" property="referenceId" jdbcType="BIGINT"/>
+        <result column="conclusion_type" property="conclusionType" jdbcType="INTEGER"/>
+        <result column="image_url" property="imageUrl" jdbcType="VARCHAR"/>
+        <result column="msg" property="msg" jdbcType="VARCHAR"/>
+        <result column="image_subtype_id" property="imageSubtypeId" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <select id="selectContextPage" resultMap="ContextResultMap">
+        SELECT * FROM context_violations
+        WHERE deleted = 0
+        <if test="role != null">AND role = #{role}</if>
+        <if test="conclusionType != null">AND conclusion_type = #{conclusionType}</if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectImagePage" resultMap="ImageResultMap">
+        SELECT * FROM image_violations
+        WHERE deleted = 0
+        <if test="role != null">AND role = #{role}</if>
+        <if test="conclusionType != null">AND conclusion_type = #{conclusionType}</if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectContextById" resultMap="ContextResultMap">
+        SELECT * FROM context_violations WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectImageById" resultMap="ImageResultMap">
+        SELECT * FROM image_violations WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <update id="logicalDeleteContext">
+        UPDATE context_violations SET deleted = 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="logicalDeleteImage">
+        UPDATE image_violations SET deleted = 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <insert id="insertUserViolation">
+        INSERT INTO user_violations (uid, violations, mushin, create_time, update_time, deleted)
+        VALUES (#{uid}, 1, 0, NOW(), NOW(), 0)
+    </insert>
+
+    <select id="summary" resultType="java.util.Map">
+        SELECT
+            (SELECT COUNT(*) FROM context_violations WHERE deleted = 0) AS contextTotal,
+            (SELECT COUNT(*) FROM context_violations WHERE deleted = 0 AND conclusion_type = 2) AS contextViolation,
+            (SELECT COUNT(*) FROM image_violations WHERE deleted = 0) AS imageTotal,
+            (SELECT COUNT(*) FROM image_violations WHERE deleted = 0 AND conclusion_type = 2) AS imageViolation,
+            (SELECT COUNT(*) FROM user_violations WHERE deleted = 0) AS userViolationTotal,
+            (SELECT COUNT(*) FROM user_violations WHERE deleted = 0 AND mushin = 1) AS mutedUsers
+    </select>
+
+</mapper>

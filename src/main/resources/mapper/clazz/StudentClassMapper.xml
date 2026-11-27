@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.clazz.mapper.StudentClassMapper">
+
+    <resultMap id="StudentClassResultMap" type="com.company.training.modules.clazz.entity.StudentClass">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="stu_id" property="stuId" jdbcType="BIGINT"/>
+        <result column="class_id" property="classId" jdbcType="BIGINT"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.company.training.modules.clazz.entity.StudentClass" useGeneratedKeys="true" keyProperty="id">
+        insert into student_class (stu_id, class_id, create_time, update_time)
+        values (#{stuId,jdbcType=BIGINT}, #{classId,jdbcType=BIGINT}, NOW(), NOW())
+    </insert>
+
+    <insert id="batchInsert">
+        INSERT IGNORE INTO student_class (stu_id, class_id, create_time, update_time)
+        VALUES
+        <foreach collection="stuIds" item="stuId" separator=",">
+            (#{stuId,jdbcType=BIGINT}, #{classId,jdbcType=BIGINT}, NOW(), NOW())
+        </foreach>
+    </insert>
+
+    <delete id="delete">
+        delete from student_class
+        where class_id = #{classId,jdbcType=BIGINT} and stu_id = #{studentId,jdbcType=BIGINT}
+    </delete>
+
+    <delete id="deleteByClassId" parameterType="java.lang.Long">
+        delete from student_class where class_id = #{classId,jdbcType=BIGINT}
+    </delete>
+
+    <select id="findStudentsByClassId" resultMap="com.company.training.modules.student.mapper.StudentMapper.StudentVOResultMap" parameterType="java.lang.Long">
+        select s.*, u.username, u.pic
+        from student s
+                 inner join student_class sc on s.id = sc.stu_id
+                 left join user u on s.user_id = u.id
+        where sc.class_id = #{classId,jdbcType=BIGINT} and s.deleted = 0
+    </select>
+
+    <select id="findByClassId" resultMap="StudentClassResultMap" parameterType="java.lang.Long">
+        select id, stu_id, class_id, create_time, update_time
+        from student_class
+        where class_id = #{classId,jdbcType=BIGINT}
+    </select>
+
+    <delete id="deleteByStudentIdAndClassId">
+        delete from student_class
+        where stu_id = #{stuId,jdbcType=BIGINT} and class_id = #{classId,jdbcType=BIGINT}
+    </delete>
+
+    <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
+        delete from student_class where id = #{id,jdbcType=BIGINT}
+    </delete>
+
+    <select id="selectByPrimaryKey" resultMap="StudentClassResultMap" parameterType="java.lang.Long">
+        select id, stu_id, class_id, create_time, update_time
+        from student_class
+        where id = #{id,jdbcType=BIGINT}
+    </select>
+
+    <select id="selectAll" resultMap="StudentClassResultMap">
+        select id, stu_id, class_id, create_time, update_time
+        from student_class
+    </select>
+
+    <update id="updateByPrimaryKey" parameterType="com.company.training.modules.clazz.entity.StudentClass">
+        update student_class
+        set stu_id = #{stuId,jdbcType=BIGINT},
+            class_id = #{classId,jdbcType=BIGINT},
+            update_time = NOW()
+        where id = #{id,jdbcType=BIGINT}
+    </update>
+
+    <select id="findClassesByStudentId" resultMap="com.company.training.modules.clazz.mapper.TrainingClassMapper.BaseResultMap" parameterType="java.lang.Long">
+        select tc.id, tc.class_name, tc.class_stu_num, tc.deleted, tc.create_time, tc.update_time
+        from class tc
+        inner join student_class sc on tc.id = sc.class_id
+        where sc.stu_id = #{studentId,jdbcType=BIGINT} and tc.deleted = 0
+    </select>
+
+    <resultMap id="ClassCourseVOResultMap" type="com.company.training.modules.clazz.vo.ClassCourseVO"
+               extends="com.company.training.modules.course.mapper.CourseMapper.CourseVOResultMap">
+        <result column="classId" property="classId" jdbcType="BIGINT"/>
+        <result column="className" property="className" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <select id="findClassCoursesByStudentId" resultMap="ClassCourseVOResultMap" parameterType="java.lang.Long">
+        select distinct
+               c.id, c.tea_id, c.cou_name, c.cou_introduction, c.cou_pic,
+               c.cou_type_id, c.cou_par_type_id, c.cou_price, c.cou_cata_num,
+               c.cou_coll_num, c.cou_like_num, c.cou_share_num, c.clicks,
+               c.purchase, c.status, c.deleted, c.create_time, c.update_time,
+               tc.id as classId, tc.class_name as className,
+               t.tea_name as teaName,
+               ct.type_name as typeName,
+               pt.type_name as parentTypeName
+        from course c
+        inner join course_class cc on c.id = cc.cou_id
+        inner join student_class sc on cc.class_id = sc.class_id
+        inner join class tc on sc.class_id = tc.id
+        left join teacher t on c.tea_id = t.id
+        left join course_type ct on c.cou_type_id = ct.id
+        left join course_type pt on c.cou_par_type_id = pt.id
+        where sc.stu_id = #{studentId,jdbcType=BIGINT}
+          and c.deleted = 0
+          and tc.deleted = 0
+    </select>
+
+    <select id="countCourseForStudent" resultType="int">
+        SELECT COUNT(1)
+        FROM student_class sc
+        INNER JOIN course_class cc ON sc.class_id = cc.class_id
+        WHERE sc.stu_id = #{stuId,jdbcType=BIGINT}
+          AND cc.cou_id = #{couId,jdbcType=BIGINT}
+    </select>
+
+</mapper>

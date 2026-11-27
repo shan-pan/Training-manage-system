@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.student.mapper.StudentMapper">
+
+    <resultMap id="BaseResultMap" type="com.company.training.modules.student.entity.Student">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="stu_name" property="stuName" jdbcType="VARCHAR"/>
+        <result column="stu_study_time" property="stuStudyTime" jdbcType="BIGINT"/>
+        <result column="study_seconds" property="studySeconds" jdbcType="BIGINT"/>
+        <result column="stu_score" property="stuScore" jdbcType="BIGINT"/>
+        <result column="department" property="department" jdbcType="VARCHAR"/>
+        <result column="phone" property="phone" jdbcType="VARCHAR"/>
+        <result column="email" property="email" jdbcType="VARCHAR"/>
+        <result column="clock" property="clock" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, stu_name, stu_study_time, study_seconds, stu_score, department, phone, email, clock,
+        create_time, deleted, update_time
+    </sql>
+
+    <resultMap id="StudentVOResultMap" type="com.company.training.modules.student.vo.StudentVO" extends="BaseResultMap">
+        <result column="username" property="username" jdbcType="VARCHAR"/>
+        <result column="pic" property="pic" jdbcType="VARCHAR"/>
+    </resultMap>
+
+    <sql id="VO_Column_List">
+        s.id, s.user_id, s.stu_name, s.stu_study_time, s.study_seconds, s.stu_score,
+        s.department, s.phone, s.email, s.clock,
+        s.create_time, s.deleted, s.update_time,
+        u.username, u.pic
+    </sql>
+
+    <select id="selectAllActiveStudentVOs" resultMap="StudentVOResultMap">
+        select
+        <include refid="VO_Column_List"/>
+        from student s
+        left join user u on s.user_id = u.id
+        where s.deleted = 0
+        order by s.stu_name asc
+    </select>
+
+    <select id="selectVOByCondition" resultMap="StudentVOResultMap" parameterType="com.company.training.modules.student.vo.StudentQueryVO">
+        select
+        <include refid="VO_Column_List"/>
+        from student s
+        left join user u on s.user_id = u.id
+        where s.deleted = 0
+        <if test="stuName != null and stuName != ''">
+            and s.stu_name like concat('%', #{stuName,jdbcType=VARCHAR}, '%')
+        </if>
+        order by s.create_time desc
+    </select>
+
+    <select id="selectVOByPrimaryKey" resultMap="StudentVOResultMap" parameterType="java.lang.Long">
+        select
+        <include refid="VO_Column_List"/>
+        from student s
+        left join user u on s.user_id = u.id
+        where s.id = #{id,jdbcType=BIGINT} and s.deleted = 0
+    </select>
+
+    <select id="selectVOByUserId" resultMap="StudentVOResultMap" parameterType="java.lang.Long">
+        select
+        <include refid="VO_Column_List"/>
+        from student s
+        left join user u on s.user_id = u.id
+        where s.user_id = #{userId,jdbcType=BIGINT} and s.deleted = 0
+    </select>
+
+    <update id="updateProfile" parameterType="com.company.training.modules.student.entity.Student">
+        update student
+        set stu_name = #{stuName,jdbcType=VARCHAR},
+            department = #{department,jdbcType=VARCHAR},
+            phone = #{phone,jdbcType=VARCHAR},
+            email = #{email,jdbcType=VARCHAR},
+            update_time = NOW()
+        where user_id = #{userId,jdbcType=BIGINT} and deleted = 0
+    </update>
+
+    <select id="selectByPrimaryKey" resultMap="BaseResultMap" parameterType="java.lang.Long">
+        select
+        <include refid="Base_Column_List"/>
+        from student
+        where id = #{id,jdbcType=BIGINT} and deleted = 0
+    </select>
+
+    <select id="selectAllActiveStudents" resultMap="BaseResultMap">
+        select
+        <include refid="Base_Column_List"/>
+        from student
+        where deleted = 0
+        order by stu_name ASC </select>
+
+    <select id="selectByCondition" resultMap="BaseResultMap" parameterType="com.company.training.modules.student.vo.StudentQueryVO">
+        select
+        <include refid="Base_Column_List"/>
+        from student
+        where deleted = 0
+        <if test="stuName != null and stuName != ''">
+            and stu_name like concat('%', #{stuName,jdbcType=VARCHAR}, '%')
+        </if>
+        order by create_time desc
+    </select>
+
+    <insert id="insert" parameterType="com.company.training.modules.student.entity.Student" useGeneratedKeys="true" keyProperty="id">
+        insert into student (user_id, stu_name, stu_study_time, stu_score, department, phone, email, clock,
+                             create_time, deleted, update_time)
+        values (#{userId}, #{stuName}, #{stuStudyTime}, #{stuScore}, #{department}, #{phone}, #{email}, #{clock},
+                #{createTime}, 0, #{updateTime})
+    </insert>
+
+    <update id="updateByPrimaryKey" parameterType="com.company.training.modules.student.entity.Student">
+        update student
+        set user_id = #{userId,jdbcType=BIGINT},
+            stu_name = #{stuName,jdbcType=VARCHAR},
+            stu_study_time = #{stuStudyTime,jdbcType=BIGINT},
+            stu_score = #{stuScore,jdbcType=BIGINT},
+            department = #{department,jdbcType=VARCHAR},
+            phone = #{phone,jdbcType=VARCHAR},
+            email = #{email,jdbcType=VARCHAR},
+            clock = COALESCE(#{clock,jdbcType=VARCHAR}, clock),
+            update_time = NOW()
+        where id = #{id,jdbcType=BIGINT} and deleted = 0
+    </update>
+
+    <update id="logicalDeleteByPrimaryKey" parameterType="java.lang.Long">
+        update student
+        set deleted = 1, update_time = NOW()
+        where id = #{id,jdbcType=BIGINT}
+    </update>
+
+    <update id="addScore">
+        update student
+        set stu_score = COALESCE(stu_score, 0) + #{points},
+            update_time = NOW()
+        where id = #{stuId} and deleted = 0
+    </update>
+
+    <update id="deductScore">
+        update student
+        set stu_score = stu_score - #{points},
+            update_time = NOW()
+        where id = #{stuId} and deleted = 0
+          and COALESCE(stu_score, 0) >= #{points}
+    </update>
+
+    <select id="selectScore" resultType="java.lang.Long">
+        select stu_score from student
+        where id = #{stuId} and deleted = 0
+    </select>
+
+    <!-- MySQL 单表 UPDATE 赋值从左到右，第二行使用更新后的 study_seconds -->
+    <update id="addStudySeconds">
+        update student
+        set study_seconds = COALESCE(study_seconds, 0) + #{seconds},
+            stu_study_time = FLOOR(study_seconds / 60),
+            update_time = NOW()
+        where id = #{stuId} and deleted = 0
+    </update>
+
+    <!-- 根据用户 ID 查询学生信息 -->
+    <select id="findByUserId" resultMap="BaseResultMap" parameterType="java.lang.Long">
+        select
+        <include refid="Base_Column_List"/>
+        from student
+        where user_id = #{userId,jdbcType=BIGINT} and deleted = 0
+    </select>
+
+</mapper>

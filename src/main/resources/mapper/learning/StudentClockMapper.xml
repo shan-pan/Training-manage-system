@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.learning.mapper.StudentClockMapper">
+
+    <resultMap id="BaseResultMap" type="com.company.training.modules.learning.entity.StudentClock">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="stu_id" property="stuId" jdbcType="BIGINT"/>
+        <result column="check_date" property="checkDate" jdbcType="DATE"/>
+        <result column="time" property="time" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <select id="selectTodayByStuId" resultMap="BaseResultMap" parameterType="java.lang.Long">
+        SELECT id, stu_id, check_date, time, create_time, deleted, update_time
+        FROM student_clock
+        WHERE stu_id = #{stuId}
+          AND deleted = 0
+          AND check_date = CURDATE()
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.company.training.modules.learning.entity.StudentClock" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student_clock (stu_id, check_date, time, create_time, deleted, update_time)
+        VALUES (#{stuId}, #{checkDate}, #{time}, #{createTime}, 0, #{updateTime})
+    </insert>
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO student_clock (stu_id, check_date, time, create_time, update_time, deleted)
+        VALUES (#{stuId}, #{checkDate}, #{time}, #{createTime}, #{createTime}, 0)
+    </insert>
+
+    <select id="selectDatesBetween" resultType="java.time.LocalDate">
+        SELECT check_date FROM student_clock
+        WHERE stu_id = #{stuId} AND check_date BETWEEN #{from} AND #{to} AND deleted = 0
+        ORDER BY check_date
+    </select>
+
+    <select id="selectAllDatesBetween" resultType="com.company.training.modules.learning.dto.StudentCheckDateDTO">
+        SELECT DISTINCT stu_id AS stuId, check_date AS checkDate
+        FROM student_clock
+        WHERE check_date BETWEEN #{from} AND #{to} AND deleted = 0
+    </select>
+
+</mapper>

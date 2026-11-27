@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.learning.mapper.ProgressMapper">
+
+    <insert id="upsertProgress" parameterType="com.company.training.modules.learning.dto.ProgressUpdateDTO">
+        INSERT INTO student_course_progress
+            (stu_id, cou_id, cha_id, learned_duration, media_progress, media_duration,
+             learned_status, positioning, create_time, update_time, deleted)
+        VALUES
+            (#{stuId,jdbcType=BIGINT}, #{couId,jdbcType=BIGINT}, #{chapterId,jdbcType=BIGINT},
+             COALESCE(#{studyTime,jdbcType=BIGINT}, 0),
+             COALESCE(#{position,jdbcType=BIGINT}, 0),
+             COALESCE(#{mediaDuration,jdbcType=BIGINT}, 0),
+             #{learnedStatus,jdbcType=INTEGER},
+             #{position,jdbcType=BIGINT},
+             NOW(), NOW(), 0)
+        ON DUPLICATE KEY UPDATE
+            learned_duration = learned_duration + VALUES(learned_duration),
+            media_progress = GREATEST(COALESCE(media_progress, 0), COALESCE(VALUES(media_progress), 0)),
+            media_duration = GREATEST(COALESCE(media_duration, 0), COALESCE(VALUES(media_duration), 0)),
+            learned_status = GREATEST(learned_status, VALUES(learned_status)),
+            positioning = COALESCE(VALUES(positioning), positioning),
+            deleted = 0,
+            update_time = NOW()
+    </insert>
+
+    <select id="countChapterInCourse" resultType="int">
+        SELECT COUNT(1) FROM chapter
+        WHERE id = #{chapterId,jdbcType=BIGINT}
+          AND cou_id = #{couId,jdbcType=BIGINT}
+          AND deleted = 0
+    </select>
+
+    <update id="markScoreAwarded">
+        UPDATE student_course_progress
+        SET score_awarded = 1
+        WHERE stu_id = #{stuId,jdbcType=BIGINT}
+          AND cou_id = #{couId,jdbcType=BIGINT}
+          AND cha_id = #{chapterId,jdbcType=BIGINT}
+          AND learned_status = 1
+          AND score_awarded = 0
+    </update>
+
+    <select id="selectCourseProgressByStuId" resultType="com.company.training.modules.learning.vo.CourseProgressVO">
+        SELECT
+            c.id AS couId,
+            c.cou_name AS couName,
+            (SELECT COUNT(1) FROM chapter ch WHERE ch.cou_id = c.id AND ch.deleted = 0) AS totalChapters,
+            COALESCE(SUM(CASE WHEN p.learned_status = 1 THEN 1 ELSE 0 END), 0) AS completedChapters,
+            COALESCE(SUM(p.learned_duration), 0) AS studyTime,
+            MAX(p.update_time) AS lastStudyTime
+        FROM (
+            SELECT sod.cou_id AS cou_id
+            FROM student_order_detail sod
+            INNER JOIN student_order so ON sod.order_id = so.id
+            WHERE so.stu_id = #{stuId,jdbcType=BIGINT}
+              AND so.deleted = 0 AND so.status = 1 AND sod.deleted = 0
+            UNION
+            SELECT cc.cou_id AS cou_id
+            FROM student_class sc
+            INNER JOIN course_class cc ON sc.class_id = cc.class_id
+            WHERE sc.stu_id = #{stuId,jdbcType=BIGINT}
+        ) e
+        INNER JOIN course c ON e.cou_id = c.id AND c.deleted = 0
+        LEFT JOIN student_course_progress p
+               ON p.stu_id = #{stuId,jdbcType=BIGINT} AND p.cou_id = c.id AND p.deleted = 0
+        GROUP BY c.id, c.cou_name
+        ORDER BY MAX(p.update_time) DESC, c.id DESC
+    </select>
+
+    <select id="selectChapterProgress" resultType="com.company.training.modules.learning.vo.ChapterProgressVO">
+        SELECT cha_id AS chapterId,
+               learned_status AS learnedStatus,
+               learned_duration AS learnedDuration,
+               positioning
+        FROM student_course_progress
+        WHERE stu_id = #{stuId,jdbcType=BIGINT}
+          AND cou_id = #{couId,jdbcType=BIGINT}
+          AND deleted = 0
+    </select>
+
+    <select id="selectStudentProgressByCourseId" resultType="com.company.training.modules.learning.vo.StudentProgressVO">
+        SELECT
+            s.id AS stuId,
+            s.stu_name AS stuName,
+            (SELECT COUNT(1) FROM chapter ch WHERE ch.cou_id = #{couId,jdbcType=BIGINT} AND ch.deleted = 0) AS totalChapters,
+            COALESCE(SUM(CASE WHEN p.learned_status = 1 THEN 1 ELSE 0 END), 0) AS completedChapters,
+            COALESCE(SUM(p.learned_duration), 0) AS studyTime
+        FROM student s
+        LEFT JOIN student_course_progress p
+               ON p.stu_id = s.id AND p.cou_id = #{couId,jdbcType=BIGINT} AND p.deleted = 0
+        WHERE s.deleted = 0
+          AND (
+            EXISTS (
+                SELECT 1 FROM student_order_detail sod
+                INNER JOIN student_order so ON sod.order_id = so.id
+                WHERE so.stu_id = s.id AND so.status = 1 AND so.deleted = 0
+                  AND sod.cou_id = #{couId,jdbcType=BIGINT} AND sod.deleted = 0
+            )
+            OR EXISTS (
+                SELECT 1 FROM student_class sc
+                INNER JOIN course_class cc ON sc.class_id = cc.class_id
+                WHERE sc.stu_id = s.id AND cc.cou_id = #{couId,jdbcType=BIGINT}
+            )
+          )
+        <if test="classId != null">
+            AND EXISTS (
+                SELECT 1 FROM student_class sc2
+                WHERE sc2.stu_id = s.id AND sc2.class_id = #{classId,jdbcType=BIGINT}
+            )
+        </if>
+        GROUP BY s.id, s.stu_name
+        ORDER BY s.stu_name ASC
+    </select>
+
+</mapper>

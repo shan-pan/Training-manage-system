@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.message.mapper.MessageMapper">
+
+    <resultMap id="BaseResultMap" type="com.company.training.modules.message.entity.MessageSystem">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="role" property="role" jdbcType="INTEGER"/>
+        <result column="relevancy_id" property="relevancyId" jdbcType="BIGINT"/>
+        <result column="stu_id" property="stuId" jdbcType="BIGINT"/>
+        <result column="tea_id" property="teaId" jdbcType="BIGINT"/>
+        <result column="content" property="content" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, role, relevancy_id, stu_id, tea_id, content, status,
+        create_time, update_time, deleted
+    </sql>
+
+    <insert id="insert" parameterType="com.company.training.modules.message.entity.MessageSystem"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO message_system (role, relevancy_id, stu_id, tea_id, content, status,
+                                    create_time, update_time, deleted)
+        VALUES (#{role,jdbcType=INTEGER}, COALESCE(#{relevancyId,jdbcType=BIGINT}, 0),
+                #{stuId,jdbcType=BIGINT}, #{teaId,jdbcType=BIGINT},
+                #{content,jdbcType=VARCHAR}, 0, NOW(), NOW(), 0)
+    </insert>
+
+    <select id="selectPageByStudent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM message_system
+        WHERE stu_id = #{stuId} AND deleted = 0
+        <if test="type != null">AND role = #{type}</if>
+        <if test="status != null">AND status = #{status}</if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="selectPageByTeacher" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM message_system
+        WHERE tea_id = #{teaId} AND deleted = 0
+        <if test="type != null">AND role = #{type}</if>
+        <if test="status != null">AND status = #{status}</if>
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <select id="countUnreadByStudent" resultType="long">
+        SELECT COUNT(1) FROM message_system
+        WHERE stu_id = #{stuId} AND status = 0 AND deleted = 0
+    </select>
+
+    <select id="countUnreadByTeacher" resultType="long">
+        SELECT COUNT(1) FROM message_system
+        WHERE tea_id = #{teaId} AND status = 0 AND deleted = 0
+    </select>
+
+    <update id="markRead">
+        UPDATE message_system
+        SET status = 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND (
+            (#{stuId,jdbcType=BIGINT} IS NOT NULL AND stu_id = #{stuId,jdbcType=BIGINT})
+            OR (#{teaId,jdbcType=BIGINT} IS NOT NULL AND tea_id = #{teaId,jdbcType=BIGINT})
+          )
+    </update>
+
+    <update id="markAllReadByStudent">
+        UPDATE message_system
+        SET status = 1, update_time = NOW()
+        WHERE stu_id = #{stuId} AND status = 0 AND deleted = 0
+    </update>
+
+    <update id="markAllReadByTeacher">
+        UPDATE message_system
+        SET status = 1, update_time = NOW()
+        WHERE tea_id = #{teaId} AND status = 0 AND deleted = 0
+    </update>
+
+    <update id="logicalDelete">
+        UPDATE message_system
+        SET deleted = 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND (
+            (#{stuId,jdbcType=BIGINT} IS NOT NULL AND stu_id = #{stuId,jdbcType=BIGINT})
+            OR (#{teaId,jdbcType=BIGINT} IS NOT NULL AND tea_id = #{teaId,jdbcType=BIGINT})
+          )
+    </update>
+
+    <select id="summaryByStudent" resultType="java.util.Map">
+        SELECT role AS type, COUNT(1) AS count
+        FROM message_system
+        WHERE stu_id = #{stuId} AND status = 0 AND deleted = 0
+        GROUP BY role
+    </select>
+
+    <select id="summaryByTeacher" resultType="java.util.Map">
+        SELECT role AS type, COUNT(1) AS count
+        FROM message_system
+        WHERE tea_id = #{teaId} AND status = 0 AND deleted = 0
+        GROUP BY role
+    </select>
+
+</mapper>

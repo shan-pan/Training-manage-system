@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.clazz.mapper.TeacherClassMapper">
+
+    <select id="selectTeachersByClassId" resultMap="com.company.training.modules.teacher.mapper.TeacherMapper.TeacherWithUserResultMap" parameterType="java.lang.Long">
+        SELECT t.id, t.user_id, t.tea_name, t.cours_num, t.create_time, t.deleted, t.update_time,
+               u.pic, u.username
+        FROM teacher_class tc
+        INNER JOIN teacher t ON tc.tea_id = t.id
+        LEFT JOIN user u ON t.user_id = u.id
+        WHERE tc.class_id = #{classId,jdbcType=BIGINT}
+          AND tc.deleted = 0
+          AND t.deleted = 0
+        ORDER BY t.tea_name ASC
+    </select>
+
+    <select id="selectClassesByTeacherId" resultMap="com.company.training.modules.clazz.mapper.TrainingClassMapper.BaseResultMap" parameterType="java.lang.Long">
+        SELECT c.id, c.class_name, c.class_stu_num, c.deleted, c.create_time, c.update_time
+        FROM teacher_class tc
+        INNER JOIN class c ON tc.class_id = c.id
+        WHERE tc.tea_id = #{teacherId,jdbcType=BIGINT}
+          AND tc.deleted = 0
+          AND c.deleted = 0
+        ORDER BY c.create_time DESC
+    </select>
+
+    <insert id="upsert">
+        INSERT INTO teacher_class (class_id, tea_id, create_time, update_time, deleted)
+        VALUES (#{classId,jdbcType=BIGINT}, #{teacherId,jdbcType=BIGINT}, NOW(), NOW(), 0)
+        ON DUPLICATE KEY UPDATE deleted = 0, update_time = NOW()
+    </insert>
+
+    <update id="logicalDelete">
+        UPDATE teacher_class
+        SET deleted = 1, update_time = NOW()
+        WHERE class_id = #{classId,jdbcType=BIGINT} AND tea_id = #{teacherId,jdbcType=BIGINT}
+    </update>
+
+</mapper>

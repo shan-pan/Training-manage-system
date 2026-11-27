@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.auth.mapper.UserMapper">
+
+    <resultMap id="userResultMap" type="com.company.training.modules.auth.entity.User">
+        <id property="id" column="id"/>
+        <result property="role" column="role"/>
+        <result property="username" column="username"/>
+        <result property="password" column="password"/>
+        <result property="pic" column="pic"/>
+        <result property="createTime" column="create_time"/>
+        <result property="deleted" column="deleted"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.company.training.modules.auth.entity.User" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO
+            user (role, username, password, pic, create_time, deleted, update_time)
+        VALUES (#{role}, #{username}, #{password}, #{pic}, #{createTime}, #{deleted}, #{updateTime})
+    </insert>
+
+    <select id="countByUsername" resultType="int">
+        SELECT COUNT(1) FROM user WHERE username = #{username}
+    </select>
+
+    <select id="findByUsername" resultMap="userResultMap">
+        SELECT id, role, username, password, pic, create_time, deleted, update_time
+        FROM user
+        WHERE username = #{username} AND deleted = 0
+    </select>
+    
+    <!-- 根据 ID 查询用户信息 -->
+    <select id="findById" resultMap="userResultMap">
+        SELECT id, role, username, password, pic, create_time, deleted, update_time
+        FROM user
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 更新用户登录信息，根据新表结构只更新 update_time -->
+    <update id="updateUserLoginInfo" parameterType="com.company.training.modules.auth.entity.User">
+        UPDATE user SET
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+    
+    <update id="updateUsername">
+        UPDATE user SET username = #{username}, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="updatePassword">
+        UPDATE user SET password = #{password}, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="logicalDeleteById">
+        UPDATE user SET deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <!-- 更新用户个人资料 -->
+    <update id="updateUserProfile" parameterType="com.company.training.modules.auth.entity.User">
+        UPDATE user 
+        SET pic = #{pic},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+</mapper>

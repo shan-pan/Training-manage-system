@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.order.mapper.StudentOrderMapper">
+
+    <resultMap id="StudentOrderResultMap" type="com.company.training.modules.order.entity.StudentOrder">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="code" property="code" jdbcType="VARCHAR"/>
+        <result column="stu_id" property="stuId" jdbcType="BIGINT"/>
+        <result column="amount" property="amount" jdbcType="BIGINT"/>
+        <result column="amount_unit" property="amountUnit" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="pay_type" property="payType" jdbcType="VARCHAR"/>
+        <result column="pay_time" property="payTime" jdbcType="TIMESTAMP"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <resultMap id="StudentOrderDetailResultMap" type="com.company.training.modules.order.entity.StudentOrderDetail">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="order_id" property="orderId" jdbcType="BIGINT"/>
+        <result column="cou_id" property="couId" jdbcType="BIGINT"/>
+        <result column="cou_price" property="couPrice" jdbcType="BIGINT"/>
+        <result column="cou_pic" property="couPic" jdbcType="VARCHAR"/>
+        <result column="tea_name" property="teaName" jdbcType="VARCHAR"/>
+        <result column="cou_name" property="couName" jdbcType="VARCHAR"/>
+        <result column="courseName" property="courseName" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Order_Column_List">
+        id, code, stu_id, amount, amount_unit, status, pay_type, pay_time,
+        create_time, update_time, deleted
+    </sql>
+
+    <sql id="OrderDetail_Column_List">
+        id, order_id, cou_id, cou_price, cou_pic, tea_name, cou_name, create_time, update_time, deleted
+    </sql>
+
+    <!-- 插入订单 -->
+    <insert id="insert" parameterType="com.company.training.modules.order.entity.StudentOrder" useGeneratedKeys="true" keyProperty="id">
+        insert into student_order (code, stu_id, amount, amount_unit, status, pay_type, pay_time,
+                                   create_time, update_time, deleted)
+        values (#{code,jdbcType=VARCHAR}, #{stuId,jdbcType=BIGINT}, #{amount,jdbcType=BIGINT},
+                COALESCE(#{amountUnit,jdbcType=VARCHAR}, 'points'),
+                COALESCE(#{status,jdbcType=INTEGER}, 1),
+                #{payType,jdbcType=VARCHAR}, #{payTime,jdbcType=TIMESTAMP},
+                NOW(), NOW(), 0)
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE student_order
+        SET status = #{status,jdbcType=INTEGER},
+            pay_type = COALESCE(#{payType,jdbcType=VARCHAR}, pay_type),
+            pay_time = COALESCE(#{payTime,jdbcType=TIMESTAMP}, pay_time),
+            update_time = NOW()
+        WHERE id = #{id,jdbcType=BIGINT} AND deleted = 0
+    </update>
+
+    <!-- 插入订单详情 -->
+    <insert id="insertOrderDetail" parameterType="com.company.training.modules.order.entity.StudentOrderDetail" useGeneratedKeys="true" keyProperty="id">
+        insert into student_order_detail (order_id, cou_id, cou_price, cou_pic, tea_name, cou_name, create_time, update_time, deleted)
+        values (#{orderId,jdbcType=BIGINT}, #{couId,jdbcType=BIGINT}, #{couPrice,jdbcType=BIGINT},
+                #{couPic,jdbcType=VARCHAR}, #{teaName,jdbcType=VARCHAR}, #{couName,jdbcType=VARCHAR},
+                NOW(), NOW(), 0)
+    </insert>
+
+    <!-- 根据学生ID和课程ID查询订单详情 -->
+    <select id="selectOrderDetailByStuIdAndCourseId" resultMap="StudentOrderDetailResultMap">
+        select sod.*
+        from student_order_detail sod
+        inner join student_order so on sod.order_id = so.id
+        where so.stu_id = #{stuId,jdbcType=BIGINT}
+        and sod.cou_id = #{courseId,jdbcType=BIGINT}
+        and sod.deleted = 0 and so.deleted = 0 and so.status = 1
+        limit 1
+    </select>
+
+    <!-- 根据学生ID获取所有购买的课程 -->
+    <select id="selectPurchasedCoursesByStuId" resultMap="StudentOrderDetailResultMap">
+        select sod.*
+        from student_order_detail sod
+        inner join student_order so on sod.order_id = so.id
+        inner join course c on sod.cou_id = c.id
+        where so.stu_id = #{stuId,jdbcType=BIGINT}
+        and sod.deleted = 0 and so.deleted = 0 and c.deleted = 0
+        and so.status = 1
+        order by sod.create_time desc
+    </select>
+
+    <!-- 根据订单ID查询订单 -->
+    <select id="selectByOrderId" resultMap="StudentOrderResultMap" parameterType="java.lang.Long">
+        select
+        <include refid="Order_Column_List"/>
+        from student_order
+        where id = #{orderId,jdbcType=BIGINT} and deleted = 0
+    </select>
+
+    <!-- 根据学生ID查询订单列表 -->
+    <select id="selectOrdersByStuId" resultMap="StudentOrderResultMap">
+        select
+        <include refid="Order_Column_List"/>
+        from student_order
+        where stu_id = #{stuId,jdbcType=BIGINT} and deleted = 0
+        order by create_time desc
+    </select>
+
+    <!-- 根据订单ID查询订单详情列表 -->
+    <select id="selectOrderDetailsByOrderId" resultMap="StudentOrderDetailResultMap">
+        select
+        <include refid="OrderDetail_Column_List"/>,
+        cou_name as courseName
+        from student_order_detail
+        where order_id = #{orderId,jdbcType=BIGINT} and deleted = 0
+        order by create_time desc
+    </select>
+
+    <!-- 教师端分页订单 -->
+    <select id="selectOrderPage" resultType="java.util.Map">
+        SELECT
+            so.id AS orderId,
+            so.code AS orderCode,
+            so.stu_id AS stuId,
+            so.amount AS orderAmount,
+            so.amount_unit AS amountUnit,
+            so.status AS status,
+            so.pay_type AS payType,
+            so.pay_time AS payTime,
+            so.create_time AS orderCreateTime,
+            s.stu_name AS studentName,
+            COUNT(sod.id) AS courseCount,
+            GROUP_CONCAT(sod.cou_name SEPARATOR ', ') AS courseNames
+        FROM student_order so
+        LEFT JOIN student_order_detail sod ON so.id = sod.order_id AND sod.deleted = 0
+        LEFT JOIN student s ON so.stu_id = s.id
+        WHERE so.deleted = 0
+        <if test="status != null">AND so.status = #{status}</if>
+        <if test="stuId != null">AND so.stu_id = #{stuId}</if>
+        GROUP BY so.id, so.code, so.stu_id, so.amount, so.amount_unit, so.status,
+                 so.pay_type, so.pay_time, so.create_time, s.stu_name
+        ORDER BY so.create_time DESC
+    </select>
+
+    <!-- 课程学生名单：已购买 + 班级关联 -->
+    <select id="selectStudentsByCourseId"
+            resultMap="com.company.training.modules.student.mapper.StudentMapper.BaseResultMap">
+        SELECT DISTINCT s.*
+        FROM student s
+        WHERE s.deleted = 0
+          AND (
+            EXISTS (
+                SELECT 1 FROM student_order_detail sod
+                INNER JOIN student_order so ON sod.order_id = so.id
+                WHERE so.stu_id = s.id AND so.status = 1 AND so.deleted = 0
+                  AND sod.cou_id = #{couId} AND sod.deleted = 0
+            )
+            OR EXISTS (
+                SELECT 1 FROM student_class sc
+                INNER JOIN course_class cc ON sc.class_id = cc.class_id
+                WHERE sc.stu_id = s.id AND cc.cou_id = #{couId}
+            )
+          )
+        ORDER BY s.stu_name ASC
+    </select>
+
+    <!-- 获取订单及其详情信息 -->
+    <select id="selectOrderWithDetailsByStuId" resultType="java.util.Map">
+        SELECT
+            so.id as orderId,
+            so.code as orderCode,
+            so.stu_id as stuId,
+            so.amount as orderAmount,
+            so.amount_unit as amountUnit,
+            so.status as status,
+            so.pay_type as payType,
+            so.pay_time as payTime,
+            so.create_time as orderCreateTime,
+            s.stu_name as studentName,
+            COUNT(sod.id) as courseCount,
+            GROUP_CONCAT(sod.cou_name SEPARATOR ', ') as courseNames,
+            MAX(sod.cou_name) as courseName
+        FROM student_order so
+        LEFT JOIN student_order_detail sod ON so.id = sod.order_id AND sod.deleted = 0
+        LEFT JOIN student s ON so.stu_id = s.id
+        WHERE so.stu_id = #{stuId,jdbcType=BIGINT} AND so.deleted = 0
+        GROUP BY so.id, so.code, so.stu_id, so.amount, so.amount_unit, so.status,
+                 so.pay_type, so.pay_time, so.create_time, s.stu_name
+        ORDER BY so.create_time DESC
+    </select>
+
+</mapper>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.training.modules.file.mapper.SysFileMapper">
+
+    <resultMap id="BaseResultMap" type="com.company.training.modules.file.entity.SysFile">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="uploader_user_id" property="uploaderUserId" jdbcType="BIGINT"/>
+        <result column="file_type" property="fileType" jdbcType="VARCHAR"/>
+        <result column="original_name" property="originalName" jdbcType="VARCHAR"/>
+        <result column="stored_name" property="storedName" jdbcType="VARCHAR"/>
+        <result column="url" property="url" jdbcType="VARCHAR"/>
+        <result column="mime_type" property="mimeType" jdbcType="VARCHAR"/>
+        <result column="size" property="size" jdbcType="BIGINT"/>
+        <result column="sha256" property="sha256" jdbcType="VARCHAR"/>
+        <result column="ref_count" property="refCount" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+        <result column="deleted" property="deleted" jdbcType="INTEGER"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, uploader_user_id, file_type, original_name, stored_name, url,
+        mime_type, size, sha256, ref_count, status, create_time, update_time, deleted
+    </sql>
+
+    <insert id="insert" parameterType="com.company.training.modules.file.entity.SysFile"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_file (uploader_user_id, file_type, original_name, stored_name, url,
+                              mime_type, size, sha256, ref_count, status, create_time, update_time, deleted)
+        VALUES (#{uploaderUserId,jdbcType=BIGINT}, #{fileType,jdbcType=VARCHAR},
+                #{originalName,jdbcType=VARCHAR}, #{storedName,jdbcType=VARCHAR},
+                #{url,jdbcType=VARCHAR}, #{mimeType,jdbcType=VARCHAR},
+                #{size,jdbcType=BIGINT}, #{sha256,jdbcType=VARCHAR},
+                COALESCE(#{refCount,jdbcType=INTEGER}, 0),
+                COALESCE(#{status,jdbcType=INTEGER}, 1),
+                NOW(), NOW(), 0)
+    </insert>
+
+    <select id="selectByStoredName" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_file
+        WHERE stored_name = #{storedName,jdbcType=VARCHAR} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByUrl" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_file
+        WHERE url = #{url,jdbcType=VARCHAR} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- 业务表中引用该 URL 的记录数；删除文件前用它判断是否仍在使用 -->
+    <select id="countReferences" resultType="int">
+        SELECT (
+            (SELECT COUNT(1) FROM course WHERE cou_pic = #{url,jdbcType=VARCHAR} AND deleted = 0)
+          + (SELECT COUNT(1) FROM chapter WHERE cha_url = #{url,jdbcType=VARCHAR} AND deleted = 0)
+          + (SELECT COUNT(1) FROM user WHERE pic = #{url,jdbcType=VARCHAR} AND deleted = 0)
+          + (SELECT COUNT(1) FROM information WHERE info_image = #{url,jdbcType=VARCHAR} AND deleted = 0)
+          + (SELECT COUNT(1) FROM topic_question_img WHERE url = #{url,jdbcType=VARCHAR} AND deleted = 0)
+        )
+    </select>
+
+    <update id="markDeleted">
+        UPDATE sys_file
+        SET deleted = 1, status = 0, update_time = NOW()
+        WHERE id = #{id,jdbcType=BIGINT}
+    </update>
+
+</mapper>
