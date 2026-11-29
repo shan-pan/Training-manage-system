@@ -2,7 +2,7 @@
   <div class="page">
     <PageHeader
       title="课程管理"
-      description="维护课程基础信息、封面与分类；章节在课程详情内管理"
+      description="维护课程基础信息、封面与分类；点击课程行查看详情，章节通过「章节」进入管理"
     >
       <template #actions>
         <el-button type="primary" :icon="Plus" @click="openCreate">新增课程</el-button>
@@ -52,6 +52,8 @@
         stripe
         empty-text="暂无课程"
         style="width: 100%"
+        row-class-name="course-row"
+        @row-click="openDetail"
       >
         <el-table-column label="封面" width="72">
           <template #default="{ row }">
@@ -104,16 +106,16 @@
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
             <div class="table-actions">
-              <el-button link type="primary" @click="toChapters(row)">章节</el-button>
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="primary" @click.stop="toChapters(row)">章节</el-button>
+              <el-button link type="primary" @click.stop="openEdit(row)">编辑</el-button>
               <el-button
                 link
                 :type="row.status === 1 ? 'warning' : 'success'"
-                @click="handleToggleStatus(row)"
+                @click.stop="handleToggleStatus(row)"
               >
                 {{ row.status === 1 ? '下架' : '上架' }}
               </el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+              <el-button link type="danger" @click.stop="handleDelete(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -136,6 +138,8 @@
       :teachers="teachers"
       @saved="handleSaved"
     />
+
+    <CourseDetailDrawer v-model:visible="detailVisible" :course="detailCourse" />
   </div>
 </template>
 
@@ -148,6 +152,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import CourseCover from '@/components/CourseCover.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import CourseFormDrawer from './CourseFormDrawer.vue'
+import CourseDetailDrawer from './CourseDetailDrawer.vue'
 import { deleteCourse, getCourseTypes, listCourses, updateCourseStatus } from '@/api/course'
 import { listTeachers } from '@/api/teacher'
 import { formatDateTime, formatPrice } from '@/utils/format'
@@ -160,6 +165,8 @@ const teachers = ref([])
 const typeOptions = ref([])
 const drawerVisible = ref(false)
 const editingCourse = ref(null)
+const detailVisible = ref(false)
+const detailCourse = ref(null)
 
 const query = reactive({
   keyword: '',
@@ -263,6 +270,12 @@ function openCreate() {
   drawerVisible.value = true
 }
 
+function openDetail(row) {
+  if (!row) return
+  detailCourse.value = { ...row }
+  detailVisible.value = true
+}
+
 function openEdit(row) {
   editingCourse.value = { ...row }
   drawerVisible.value = true
@@ -346,5 +359,9 @@ onMounted(async () => {
 .type-cell .child {
   font-size: 13px;
   color: #475569;
+}
+
+:deep(.course-row) {
+  cursor: pointer;
 }
 </style>

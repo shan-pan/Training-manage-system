@@ -25,6 +25,14 @@ export function getCourse(id) {
   return request.get(`/course/${id}`)
 }
 
+/**
+ * GET /api/course/detail/{courseId}
+ * 教师端不传 stuId：不返回学生个人字段，也不计入点击量。
+ */
+export function getCourseDetail(courseId) {
+  return request.get(`/course/detail/${courseId}`)
+}
+
 /** POST /api/course */
 export function saveCourse(course) {
   return request.post('/course', course)
