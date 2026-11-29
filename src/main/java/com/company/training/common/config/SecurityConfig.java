@@ -1,6 +1,6 @@
 package com.company.training.common.config;
 
-import com.company.training.common.security.JwtAuthenticationFilter;
+import com.company.training.common.filter.JwtAuthenticationFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;

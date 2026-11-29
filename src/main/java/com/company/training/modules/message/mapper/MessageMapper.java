@@ -1,11 +1,11 @@
 package com.company.training.modules.message.mapper;
 
 import com.company.training.modules.message.entity.MessageSystem;
+import com.company.training.modules.message.vo.MessageSummaryVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.Map;
 
 @Mapper
 public interface MessageMapper {
@@ -36,7 +36,7 @@ public interface MessageMapper {
                       @Param("stuId") Long stuId,
                       @Param("teaId") Long teaId);
 
-    List<Map<String, Object>> summaryByStudent(@Param("stuId") Long stuId);
+    List<MessageSummaryVO> summaryByStudent(@Param("stuId") Long stuId);
 
-    List<Map<String, Object>> summaryByTeacher(@Param("teaId") Long teaId);
+    List<MessageSummaryVO> summaryByTeacher(@Param("teaId") Long teaId);
 }

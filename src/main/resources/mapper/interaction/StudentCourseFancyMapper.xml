@@ -29,7 +29,7 @@
     </select>
 
     <!-- 根据学生ID查询点赞的课程列表 -->
-    <select id="selectFanciesByStuId" resultType="java.util.Map">
+    <select id="selectFanciesByStuId" resultType="com.company.training.modules.interaction.vo.CourseFancyVO">
         SELECT 
             scf.id as fancyId,
             scf.stu_id as stuId,

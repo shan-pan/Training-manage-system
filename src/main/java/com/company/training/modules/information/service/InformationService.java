@@ -44,6 +44,9 @@ public interface InformationService {
     // 资讯评论
     InformationComments createComment(InformationComments comment);
 
+    /** 当前登录用户发表评论 */
+    InformationComments createCommentForCurrentUser(Long infoId, InformationComments comment);
+
     InformationComments getCommentById(Long id);
     
     List<InformationComments> getCommentsByInfoId(Long infoId);

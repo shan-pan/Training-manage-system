@@ -1,11 +1,11 @@
 package com.company.training.modules.interaction.mapper;
 
 import com.company.training.modules.interaction.entity.StudentCourseCollection;
+import com.company.training.modules.interaction.vo.CourseCollectionVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.Map;
 
 @Mapper
 public interface StudentCourseCollectionMapper {
@@ -23,7 +23,7 @@ public interface StudentCourseCollectionMapper {
     /**
      * 根据学生ID查询收藏的课程列表
      */
-    List<Map<String, Object>> selectCollectionsByStuId(@Param("stuId") Long stuId);
+    List<CourseCollectionVO> selectCollectionsByStuId(@Param("stuId") Long stuId);
     
     /**
      * 逻辑删除收藏记录

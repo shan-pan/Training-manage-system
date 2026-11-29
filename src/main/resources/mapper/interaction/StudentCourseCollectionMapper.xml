@@ -29,7 +29,7 @@
     </select>
 
     <!-- 根据学生ID查询收藏的课程列表 -->
-    <select id="selectCollectionsByStuId" resultType="java.util.Map">
+    <select id="selectCollectionsByStuId" resultType="com.company.training.modules.interaction.vo.CourseCollectionVO">
         SELECT 
             scc.id as collectionId,
             scc.stu_id as stuId,

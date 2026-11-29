@@ -13,6 +13,7 @@ public interface TrainingClassService {
     boolean updateClass(TrainingClass trainingClass);
     boolean deleteClass(Long id); // Logical delete
     TrainingClass getClassById(Long id);
+    TrainingClass getClassByIdForCurrentUser(Long id);
     PageInfo<TrainingClass> getClassList(ClassQueryVO queryVO);
     List<TrainingClass> getAllClasses();
 

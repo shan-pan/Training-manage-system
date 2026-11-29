@@ -1,34 +1,29 @@
 package com.company.training.modules.interaction.service;
 
-import com.company.training.common.web.Result;
+import com.company.training.modules.interaction.vo.CourseFancyVO;
 
 import java.util.List;
-import java.util.Map;
 
+/**
+ * 学生课程点赞。
+ */
 public interface StudentCourseFancyService {
-    
-    /**
-     * 添加点赞
-     */
-    Result addFancy(Long stuId, Long couId);
-    
-    /**
-     * 取消点赞
-     */
-    Result removeFancy(Long stuId, Long couId);
-    
-    /**
-     * 获取学生的点赞列表
-     */
-    Result getFanciesByStuId(Long stuId);
-    
-    /**
-     * 检查是否已点赞
-     */
-    Result checkFancyStatus(Long stuId, Long couId);
-    
-    /**
-     * 获取课程的点赞数量
-     */
-    Result getFancyCountByCouId(Long couId);
+
+    /** 当前学生添加点赞，返回提示语 */
+    String addFancy(Long couId);
+
+    /** 当前学生取消点赞，返回提示语 */
+    String removeFancy(Long couId);
+
+    /** 学生点赞列表（本人或教师） */
+    List<CourseFancyVO> getFancies(Long stuId);
+
+    /** 当前学生是否已点赞某课程 */
+    boolean checkForCurrentStudent(Long couId);
+
+    /** 指定学生是否已点赞某课程（内部使用） */
+    boolean checkFancyStatus(Long stuId, Long couId);
+
+    /** 课程点赞数量 */
+    int getFancyCountByCouId(Long couId);
 }

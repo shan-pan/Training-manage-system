@@ -1,6 +1,8 @@
 package com.company.training.modules.course.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.web.BusinessException;
 import com.company.training.modules.course.entity.Chapter;
 import com.company.training.modules.course.entity.Course;
 import com.company.training.modules.course.mapper.ChapterMapper;
@@ -22,6 +24,9 @@ public class ChapterServiceImpl implements ChapterService {
     @Autowired
     private CourseService courseService;
 
+    @Autowired
+    private AuthUtil authUtil;
+
     @Override
     public List<Chapter> getChapterList(Long courseId) {
         return chapterMapper.selectByCourseId(courseId);
@@ -41,6 +46,8 @@ public class ChapterServiceImpl implements ChapterService {
     @Override
     @Transactional
     public boolean saveChapter(Chapter chapter) {
+        authUtil.requireTeacher();
+        requireOwnCourse(chapter.getCouId());
         if (chapter.getId() == null) {
             // 新增章节
             int affected = chapterMapper.insert(chapter);
@@ -64,6 +71,15 @@ public class ChapterServiceImpl implements ChapterService {
     @Override
     @Transactional
     public boolean updateChapter(Chapter chapter) {
+        authUtil.requireTeacher();
+        Chapter existing = chapterMapper.selectByPrimaryKey(chapter.getId());
+        if (existing == null) {
+            throw new BusinessException(404, "章节不存在");
+        }
+        requireOwnCourse(existing.getCouId());
+        if (chapter.getCouId() != null && !chapter.getCouId().equals(existing.getCouId())) {
+            requireOwnCourse(chapter.getCouId());
+        }
         boolean success = chapterMapper.updateByPrimaryKey(chapter) > 0;
         log.info("更新章节: chapterId={}, courseId={}, index={}",
                 chapter.getId(), chapter.getCouId(), chapter.getChaIndex());
@@ -74,7 +90,12 @@ public class ChapterServiceImpl implements ChapterService {
     @Override
     @Transactional
     public boolean deleteChapter(Long id) {
+        authUtil.requireTeacher();
         Chapter chapter = chapterMapper.selectByPrimaryKey(id);
+        if (chapter == null) {
+            throw new BusinessException(404, "章节不存在");
+        }
+        requireOwnCourse(chapter.getCouId());
         if (chapter != null) {
             int affected = chapterMapper.deleteByPrimaryKey(id);
             if (affected > 0) {
@@ -90,12 +111,22 @@ public class ChapterServiceImpl implements ChapterService {
     @Override
     @Transactional
     public boolean batchSaveChapters(List<Chapter> chapters) {
+        authUtil.requireTeacher();
         if (chapters == null || chapters.isEmpty()) {
-            return false;
+            throw new BusinessException(400, "章节列表不能为空");
         }
+        Long courseId = chapters.get(0).getCouId();
+        if (courseId == null) {
+            throw new BusinessException(400, "章节缺少课程ID");
+        }
+        for (Chapter chapter : chapters) {
+            if (!courseId.equals(chapter.getCouId())) {
+                throw new BusinessException(400, "同一批次的章节必须属于同一课程");
+            }
+        }
+        requireOwnCourse(courseId);
 
         // 先删除原有章节
-        Long courseId = chapters.get(0).getCouId();
         chapterMapper.deleteByCourseId(courseId);
 
         // 批量插入新章节
@@ -114,5 +145,16 @@ public class ChapterServiceImpl implements ChapterService {
     @Override
     public Chapter getChapterById(Long id) {
         return chapterMapper.selectByPrimaryKey(id);
+    }
+
+    private void requireOwnCourse(Long couId) {
+        Course course = courseService.getCourseById(couId);
+        if (course == null) {
+            throw new BusinessException(404, "课程不存在");
+        }
+        Long teacherId = authUtil.currentTeacherId();
+        if (course.getTeaId() == null || !teacherId.equals(course.getTeaId())) {
+            throw new BusinessException(403, "只能操作自己课程的章节");
+        }
     }
 }

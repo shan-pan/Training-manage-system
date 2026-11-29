@@ -1,17 +1,22 @@
 package com.company.training.modules.interaction.controller;
 
-import lombok.extern.slf4j.Slf4j;
-import com.company.training.common.security.AuthUtil;
 import com.company.training.common.web.Result;
 import com.company.training.modules.interaction.service.StudentCourseFancyService;
-import jakarta.servlet.http.HttpServletRequest;
+import com.company.training.modules.interaction.vo.CourseFancyVO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 提供课程点赞接口。
  */
-@Slf4j
 @RestController
 @RequestMapping("/api/student/fancy")
 public class StudentCourseFancyController {
@@ -19,53 +24,33 @@ public class StudentCourseFancyController {
     @Autowired
     private StudentCourseFancyService fancyService;
 
-    @Autowired
-    private AuthUtil authUtil;
-
-    /**
-     * 添加点赞
-     */
+    /** 添加点赞 */
     @PostMapping("/add")
-    public Result addFancy(@RequestParam Long stuId, @RequestParam Long couId,
-                           HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return fancyService.addFancy(stuId, couId);
+    public Result<String> addFancy(@RequestParam Long couId) {
+        return Result.success(fancyService.addFancy(couId));
     }
 
-    /**
-     * 取消点赞
-     */
+    /** 取消点赞 */
     @DeleteMapping("/remove")
-    public Result removeFancy(@RequestParam Long stuId, @RequestParam Long couId,
-                              HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return fancyService.removeFancy(stuId, couId);
+    public Result<String> removeFancy(@RequestParam Long couId) {
+        return Result.success(fancyService.removeFancy(couId));
     }
 
-    /**
-     * 获取学生的点赞列表
-     */
+    /** 获取学生的点赞列表 */
     @GetMapping("/list/{stuId}")
-    public Result getFanciesByStuId(@PathVariable Long stuId, HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return fancyService.getFanciesByStuId(stuId);
+    public Result<List<CourseFancyVO>> getFancies(@PathVariable Long stuId) {
+        return Result.success(fancyService.getFancies(stuId));
     }
 
-    /**
-     * 检查点赞状态
-     */
+    /** 检查点赞状态 */
     @GetMapping("/check")
-    public Result checkFancyStatus(@RequestParam Long stuId, @RequestParam Long couId,
-                                   HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return fancyService.checkFancyStatus(stuId, couId);
+    public Result<Boolean> checkFancyStatus(@RequestParam Long couId) {
+        return Result.success(fancyService.checkForCurrentStudent(couId));
     }
 
-    /**
-     * 获取课程点赞数量
-     */
+    /** 获取课程点赞数量 */
     @GetMapping("/count/{couId}")
-    public Result getFancyCountByCouId(@PathVariable Long couId) {
-        return fancyService.getFancyCountByCouId(couId);
+    public Result<Integer> getFancyCount(@PathVariable Long couId) {
+        return Result.success(fancyService.getFancyCountByCouId(couId));
     }
 }

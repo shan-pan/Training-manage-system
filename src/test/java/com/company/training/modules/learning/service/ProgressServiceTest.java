@@ -1,5 +1,6 @@
 package com.company.training.modules.learning.service;
 
+import com.company.training.common.util.AuthUtil;
 import com.company.training.modules.learning.dto.ProgressUpdateDTO;
 import com.company.training.modules.student.entity.Student;
 import com.company.training.modules.learning.mapper.ProgressMapper;
@@ -30,6 +31,8 @@ class ProgressServiceTest {
     private StudentMapper studentMapper;
     @Mock
     private ScoreService scoreService;
+    @Mock
+    private AuthUtil authUtil;
     @InjectMocks
     private ProgressServiceImpl progressService;
 
@@ -37,7 +40,8 @@ class ProgressServiceTest {
     void studyTimeAccumulatesAndCompletedChapterAwardsOnce() {
         Student student = new Student();
         student.setId(1002L);
-        when(studentMapper.findByUserId(1L)).thenReturn(student);
+        when(authUtil.currentStudentId()).thenReturn(1002L);
+        when(studentMapper.selectByPrimaryKey(1002L)).thenReturn(student);
         when(progressMapper.countChapterInCourse(7001L, 9012L)).thenReturn(1);
         when(progressMapper.upsertProgress(any(ProgressUpdateDTO.class))).thenReturn(1);
         when(progressMapper.markScoreAwarded(1002L, 7001L, 9012L)).thenReturn(1);
@@ -45,7 +49,7 @@ class ProgressServiceTest {
                 .thenReturn(105L);
 
         ProgressUpdateDTO dto = dto(120L, true);
-        assertTrue(progressService.updateProgress(dto, 1L));
+        assertTrue(progressService.updateProgressForCurrentStudent(dto));
 
         verify(studentMapper).addStudySeconds(1002L, 120L);
         verify(scoreService).award(eq(1002L), eq(5L), eq("学习"),
@@ -56,12 +60,13 @@ class ProgressServiceTest {
     void repeatedCompletionDoesNotAwardAgain() {
         Student student = new Student();
         student.setId(1002L);
-        when(studentMapper.findByUserId(1L)).thenReturn(student);
+        when(authUtil.currentStudentId()).thenReturn(1002L);
+        when(studentMapper.selectByPrimaryKey(1002L)).thenReturn(student);
         when(progressMapper.countChapterInCourse(7001L, 9012L)).thenReturn(1);
         when(progressMapper.upsertProgress(any(ProgressUpdateDTO.class))).thenReturn(1);
         when(progressMapper.markScoreAwarded(1002L, 7001L, 9012L)).thenReturn(0);
 
-        assertTrue(progressService.updateProgress(dto(0L, true), 1L));
+        assertTrue(progressService.updateProgressForCurrentStudent(dto(0L, true)));
 
         verify(scoreService, never()).award(eq(1002L), eq(5L), eq("学习"), anyString(), any(LocalDate.class));
     }

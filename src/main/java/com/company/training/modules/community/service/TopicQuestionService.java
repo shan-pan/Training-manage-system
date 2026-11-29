@@ -1,5 +1,6 @@
 package com.company.training.modules.community.service;
 
+import com.company.training.modules.community.dto.QuestionImagesDTO;
 import com.company.training.modules.community.entity.TopicQuestion;
 import com.company.training.modules.community.vo.TopicQuestionVO;
 import com.github.pagehelper.PageInfo;
@@ -47,4 +48,15 @@ public interface TopicQuestionService {
     void batchAdoptQuestions(List<Long> ids);
     // 不采纳问题
     void rejectQuestion(Long id);
+
+    // -------------------- Controller 用例 --------------------
+
+    /** 问题收藏状态（本人或教师） */
+    boolean getCollectStatus(Long qId, Long stuId);
+
+    /** 我收藏的问题分页（当前学生） */
+    PageInfo<TopicQuestion> getMyCollectedQuestionsPage(Integer pageNum, Integer pageSize);
+
+    /** 当前学生为问题追加图片，返回最新图片列表 */
+    List<String> addQuestionImagesForCurrentUser(Long qId, QuestionImagesDTO dto);
 }

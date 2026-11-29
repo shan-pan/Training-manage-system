@@ -1,16 +1,19 @@
 package com.company.training.modules.interaction.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.web.BusinessException;
+import com.company.training.modules.course.entity.Course;
+import com.company.training.modules.course.mapper.CourseMapper;
 import com.company.training.modules.interaction.entity.StudentCourseAppraise;
+import com.company.training.modules.interaction.vo.AppraiseStatisticsVO;
 import com.company.training.modules.interaction.vo.AppraiseVO;
 import com.company.training.modules.interaction.mapper.StudentCourseAppraiseMapper;
 import com.company.training.modules.interaction.service.StudentCourseAppraiseService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @Service
@@ -18,6 +21,12 @@ public class StudentCourseAppraiseServiceImpl implements StudentCourseAppraiseSe
 
     @Autowired
     private StudentCourseAppraiseMapper studentCourseAppraiseMapper;
+
+    @Autowired
+    private CourseMapper courseMapper;
+
+    @Autowired
+    private AuthUtil authUtil;
 
     @Override
     public boolean saveAppraise(StudentCourseAppraise appraise) {
@@ -92,21 +101,92 @@ public class StudentCourseAppraiseServiceImpl implements StudentCourseAppraiseSe
     }
 
     @Override
-    public Map<String, Object> getCourseAppraiseStatistics(Long couId) {
-        Map<String, Object> statistics = new HashMap<>();
-        
-        // 获取平均评分
+    public AppraiseStatisticsVO getCourseAppraiseStatistics(Long couId) {
+        AppraiseStatisticsVO statistics = new AppraiseStatisticsVO();
+
         Double averageScore = studentCourseAppraiseMapper.selectAverageScoreByCourseId(couId);
-        statistics.put("averageScore", averageScore != null ? Math.round(averageScore * 10.0) / 10.0 : 0.0);
-        
-        // 获取评价总数
+        statistics.setAverageScore(averageScore != null ? Math.round(averageScore * 10.0) / 10.0 : 0.0);
+
         Integer totalCount = studentCourseAppraiseMapper.selectTotalCountByCourseId(couId);
-        statistics.put("totalCount", totalCount != null ? totalCount : 0);
-        
-        // 获取评价列表（带学生名/课程名）
-        List<AppraiseVO> appraises = studentCourseAppraiseMapper.selectVOByCourseId(couId);
-        statistics.put("appraises", appraises);
-        
+        statistics.setTotalCount(totalCount != null ? totalCount : 0);
+
+        statistics.setAppraises(studentCourseAppraiseMapper.selectVOByCourseId(couId));
         return statistics;
+    }
+
+    @Override
+    public String submitAppraiseForCurrentStudent(StudentCourseAppraise appraise) {
+        Long stuId = authUtil.currentStudentId();
+        authUtil.requireCourseAccess(stuId, appraise.getCouId());
+        appraise.setStuId(stuId);
+
+        StudentCourseAppraise existing =
+                studentCourseAppraiseMapper.selectByStudentAndCourse(stuId, appraise.getCouId());
+        boolean success;
+        if (existing != null) {
+            appraise.setId(existing.getId());
+            success = updateAppraise(appraise);
+        } else {
+            success = saveAppraise(appraise);
+        }
+        if (!success) {
+            throw new BusinessException("评价提交失败");
+        }
+        return "评价提交成功";
+    }
+
+    @Override
+    public StudentCourseAppraise getAppraiseForCurrentStudent(Long couId) {
+        return studentCourseAppraiseMapper.selectByStudentAndCourse(authUtil.currentStudentId(), couId);
+    }
+
+    @Override
+    public List<AppraiseVO> getMyAppraisesForCurrentStudent() {
+        return studentCourseAppraiseMapper.selectVOByStudentId(authUtil.currentStudentId());
+    }
+
+    @Override
+    public String deleteAppraiseForCurrentStudent(Long id) {
+        Long stuId = authUtil.currentStudentId();
+        StudentCourseAppraise appraise = studentCourseAppraiseMapper.selectByPrimaryKey(id);
+        if (appraise == null) {
+            throw new BusinessException(404, "评价不存在");
+        }
+        if (!appraise.getStuId().equals(stuId)) {
+            throw new BusinessException(403, "无权删除此评价");
+        }
+        if (!deleteAppraise(id)) {
+            throw new BusinessException("评价删除失败");
+        }
+        return "评价删除成功";
+    }
+
+    @Override
+    public List<AppraiseVO> getAppraisesForTeacher(Long couId) {
+        authUtil.requireTeacher();
+        requireOwnCourse(couId);
+        return studentCourseAppraiseMapper.selectVOByCourseId(couId);
+    }
+
+    @Override
+    public boolean deleteAppraiseForTeacher(Long id) {
+        authUtil.requireTeacher();
+        StudentCourseAppraise appraise = studentCourseAppraiseMapper.selectByPrimaryKey(id);
+        if (appraise == null) {
+            throw new BusinessException(404, "评价不存在");
+        }
+        requireOwnCourse(appraise.getCouId());
+        return deleteAppraise(id);
+    }
+
+    private void requireOwnCourse(Long couId) {
+        Long teacherId = authUtil.currentTeacherId();
+        Course course = courseMapper.selectByPrimaryKey(couId);
+        if (course == null) {
+            throw new BusinessException(404, "课程不存在");
+        }
+        if (course.getTeaId() == null || !teacherId.equals(course.getTeaId())) {
+            throw new BusinessException(403, "只能操作自己课程的评价");
+        }
     }
 }

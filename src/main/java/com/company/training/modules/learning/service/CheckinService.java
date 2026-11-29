@@ -27,4 +27,14 @@ public interface CheckinService {
     boolean canCheckinToday(Long stuId);
     // 运维：按 student_clock 重建某月 Bitmap，返回写入的打卡记录数
     int rebuild(YearMonth month);
+
+    // -------------------- Controller 用例 --------------------
+
+    CheckinResultDTO checkinForCurrentStudent();
+
+    CheckinCalendarVO calendarForCurrentStudent(String month);
+
+    int streakForCurrentStudent();
+
+    int rebuildForCurrentTeacher(String month);
 }

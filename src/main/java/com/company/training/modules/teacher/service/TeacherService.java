@@ -1,16 +1,21 @@
 package com.company.training.modules.teacher.service;
 
+import com.company.training.modules.teacher.dto.TeacherProfileDTO;
 import com.company.training.modules.teacher.dto.TeacherUserDTO;
 import com.company.training.modules.teacher.entity.Teacher;
+import com.company.training.modules.teacher.vo.CurrentTeacherVO;
+
 import java.util.List;
-import java.util.Map;
 
 public interface TeacherService {
     List<Teacher> getAllTeachers();
 
-    Map<String, Object> getCurrentUserInfo(String token);
-    void updateProfile(String token, Map<String, Object> profileData);
-    
+    /** 当前登录教师信息 */
+    CurrentTeacherVO getCurrentUserInfoForCurrentTeacher();
+
+    /** 当前登录教师更新个人资料 */
+    void updateProfileForCurrentTeacher(TeacherProfileDTO profileDTO);
+
     /**
      * 根据ID获取教师信息
      * @param id 教师ID

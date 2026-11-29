@@ -1,9 +1,10 @@
 package com.company.training.modules.message.service;
 
 import com.company.training.modules.message.entity.MessageSystem;
+import com.company.training.modules.message.vo.MessageSummaryVO;
+import com.github.pagehelper.PageInfo;
 
 import java.util.List;
-import java.util.Map;
 
 public interface MessageService {
     void sendToStudent(Long stuId, Integer type, Long relevancyId, String content);
@@ -14,6 +15,20 @@ public interface MessageService {
     int markRead(Long id, Long stuId, Long teaId);
     int markAllRead(Long stuId, Long teaId);
     int delete(Long id, Long stuId, Long teaId);
-    List<Map<String, Object>> summary(Long stuId, Long teaId);
+    List<MessageSummaryVO> summary(Long stuId, Long teaId);
 
+    // -------------------- Controller 用例：当前登录人 --------------------
+
+    PageInfo<MessageSystem> pageForCurrentUser(Integer pageNum, Integer pageSize,
+                                               Integer type, Integer status);
+
+    long unreadCountForCurrentUser();
+
+    List<MessageSummaryVO> summaryForCurrentUser();
+
+    boolean markReadForCurrentUser(Long id);
+
+    int markAllReadForCurrentUser();
+
+    boolean deleteForCurrentUser(Long id);
 }

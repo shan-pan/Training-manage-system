@@ -1,6 +1,7 @@
 package com.company.training.modules.learning.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
 import com.company.training.common.web.BusinessException;
 import com.company.training.modules.learning.dto.ProgressUpdateDTO;
 import com.company.training.modules.learning.mapper.ProgressMapper;
@@ -29,15 +30,16 @@ public class ProgressServiceImpl implements ProgressService {
     private StudentMapper studentMapper;
     @Autowired
     private ScoreService scoreService;
+    @Autowired
+    private AuthUtil authUtil;
 
     @Transactional
-    public boolean updateProgress(ProgressUpdateDTO dto, Long userId) {
-        Student student = studentMapper.findByUserId(userId);
+    public boolean updateProgressForCurrentStudent(ProgressUpdateDTO dto) {
+        Long stuId = authUtil.currentStudentId();
+        authUtil.requireCourseAccess(stuId, dto.getCouId());
+        Student student = studentMapper.selectByPrimaryKey(stuId);
         if (student == null) {
             throw new BusinessException(403, "学生信息不存在");
-        }
-        if (dto.getStuId() != null && !dto.getStuId().equals(student.getId())) {
-            throw new BusinessException(403, "只能上报自己的学习进度");
         }
         dto.setStuId(student.getId());
 
@@ -81,16 +83,19 @@ public class ProgressServiceImpl implements ProgressService {
     }
 
     public List<CourseProgressVO> getCourseProgressByStudent(Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         List<CourseProgressVO> list = progressMapper.selectCourseProgressByStuId(stuId);
         list.forEach(this::fillProgress);
         return list;
     }
 
     public List<ChapterProgressVO> getChapterProgress(Long stuId, Long couId) {
+        authUtil.requireSelfOrTeacher(stuId);
         return progressMapper.selectChapterProgress(stuId, couId);
     }
 
     public List<StudentProgressVO> getStudentProgressByCourse(Long couId, Long classId) {
+        authUtil.requireTeacher();
         List<StudentProgressVO> list = progressMapper.selectStudentProgressByCourseId(couId, classId);
         for (StudentProgressVO item : list) {
             int total = item.getTotalChapters() != null ? item.getTotalChapters() : 0;

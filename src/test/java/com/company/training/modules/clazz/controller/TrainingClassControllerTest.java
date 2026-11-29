@@ -1,8 +1,8 @@
 package com.company.training.modules.clazz.controller;
 
-import com.company.training.common.security.AuthUtil;
 import com.company.training.common.web.BusinessException;
 import com.company.training.common.web.GlobalExceptionHandler;
+import com.company.training.modules.clazz.entity.TrainingClass;
 import com.company.training.modules.clazz.service.TrainingClassService;
 import com.company.training.modules.clazz.service.impl.TeacherClassServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,8 +30,6 @@ class TrainingClassControllerTest {
     private TrainingClassService trainingClassService;
     @Mock
     private TeacherClassServiceImpl teacherClassService;
-    @Mock
-    private AuthUtil authUtil;
 
     @InjectMocks
     private TrainingClassController controller;
@@ -48,7 +46,7 @@ class TrainingClassControllerTest {
     @Test
     void createClassRequiresTeacher() throws Exception {
         doThrow(new BusinessException(403, "无权限"))
-                .when(authUtil).requireTeacher(any());
+                .when(trainingClassService).saveClass(any(TrainingClass.class));
 
         mockMvc.perform(post("/api/class")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -59,7 +57,7 @@ class TrainingClassControllerTest {
     @Test
     void updateClassRequiresClassTeacher() throws Exception {
         doThrow(new BusinessException(403, "只能操作自己负责的班级"))
-                .when(authUtil).requireClassTeacher(any(), eq(9001L));
+                .when(trainingClassService).updateClass(any(TrainingClass.class));
 
         mockMvc.perform(put("/api/class")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -70,7 +68,7 @@ class TrainingClassControllerTest {
     @Test
     void classStudentListRequiresTeacher() throws Exception {
         doThrow(new BusinessException(403, "无权限"))
-                .when(authUtil).requireTeacher(any());
+                .when(trainingClassService).getStudentsByClassId(eq(9001L));
 
         mockMvc.perform(get("/api/class/9001/students"))
                 .andExpect(status().isForbidden());

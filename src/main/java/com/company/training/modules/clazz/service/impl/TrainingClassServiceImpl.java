@@ -1,6 +1,8 @@
 package com.company.training.modules.clazz.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.web.BusinessException;
 import com.company.training.modules.student.entity.Student;
 import com.company.training.modules.student.vo.StudentVO;
 import com.company.training.modules.clazz.entity.StudentClass;
@@ -25,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.company.training.modules.course.vo.CourseVO;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -51,10 +54,14 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     @Autowired
     private StudentOrderMapper studentOrderMapper;
 
+    @Autowired
+    private AuthUtil authUtil;
+
     // == Class Info Management ==
     @Override
     @Transactional
     public boolean saveClass(TrainingClass trainingClass) {
+        authUtil.requireTeacher();
         trainingClass.setClassStuNum(0); // Initialize student count
         boolean success = trainingClassMapper.insert(trainingClass) > 0;
         log.info("新增班级: id={}, name={}", trainingClass.getId(), trainingClass.getClassName());
@@ -64,6 +71,7 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     @Override
     @Transactional
     public boolean updateClass(TrainingClass trainingClass) {
+        authUtil.requireClassTeacher(trainingClass.getId());
         // Student count should ideally be updated via add/remove student methods
         boolean success = trainingClassMapper.updateByPrimaryKey(trainingClass) > 0;
         log.info("更新班级: id={}, name={}", trainingClass.getId(), trainingClass.getClassName());
@@ -73,6 +81,7 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     @Override
     @Transactional
     public boolean deleteClass(Long id) {
+        authUtil.requireClassTeacher(id);
         // Optionally, also remove associations in student_class and course_class
          studentClassMapper.deleteByClassId(id);
          courseClassMapper.deleteByClassId(id);
@@ -87,7 +96,14 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     }
 
     @Override
+    public TrainingClass getClassByIdForCurrentUser(Long id) {
+        authUtil.requireTeacher();
+        return getClassById(id);
+    }
+
+    @Override
     public PageInfo<TrainingClass> getClassList(ClassQueryVO queryVO) {
+        authUtil.requireTeacher();
         PageHelper.startPage(queryVO.getPageNum(), queryVO.getPageSize());
         List<TrainingClass> list = trainingClassMapper.selectByCondition(queryVO);
         return new PageInfo<>(list);
@@ -95,6 +111,7 @@ public class TrainingClassServiceImpl implements TrainingClassService {
 
     @Override
     public List<TrainingClass> getAllClasses() {
+        authUtil.requireTeacher();
         return trainingClassMapper.selectAll();
     }
 
@@ -102,11 +119,13 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     // == Class Student Management ==
     @Override
     public List<StudentVO> getStudentsByClassId(Long classId) {
+        authUtil.requireTeacher();
         return studentClassMapper.findStudentsByClassId(classId);
     }
 
     @Override
     public List<StudentVO> getAvailableStudentsForClass(Long classId) {
+        authUtil.requireTeacher();
         List<StudentVO> allStudents = studentMapper.selectAllActiveStudentVOs();
         List<StudentVO> studentsInClass = studentClassMapper.findStudentsByClassId(classId);
         List<Long> studentIdsInClass = studentsInClass.stream().map(Student::getId).collect(Collectors.toList());
@@ -118,24 +137,33 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     @Override
     @Transactional
     public int addStudentsToClass(Long classId, List<Long> stuIds) {
+        authUtil.requireClassTeacher(classId);
         if (stuIds == null || stuIds.isEmpty()) {
-            return 0;
+            throw new BusinessException(400, "studentIds 不能为空");
+        }
+        List<Long> distinctIds = stuIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty()) {
+            throw new BusinessException(400, "studentIds 不能为空");
         }
         if (trainingClassMapper.selectByPrimaryKey(classId) == null) {
-            throw new com.company.training.common.web.BusinessException(404, "班级不存在");
+            throw new BusinessException(404, "班级不存在");
         }
-        int inserted = studentClassMapper.batchInsert(classId, stuIds);
+        int inserted = studentClassMapper.batchInsert(classId, distinctIds);
         if (inserted > 0) {
             trainingClassMapper.updateStudentCount(classId, inserted);
         }
         log.info("批量加入班级: classId={}, requestCount={}, inserted={}",
-                classId, stuIds.size(), inserted);
+                classId, distinctIds.size(), inserted);
         return inserted;
     }
 
     @Override
     @Transactional
     public boolean addStudentToClass(Long classId, Long studentId) {
+        authUtil.requireClassTeacher(classId);
         try {
             // 1. 添加学生到班级
             StudentClass sc = new StudentClass();
@@ -208,6 +236,7 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     @Override
     @Transactional
     public boolean removeStudentFromClass(Long classId, Long studentId) {
+        authUtil.requireClassTeacher(classId);
         int deleted = studentClassMapper.delete(classId, studentId);
         if (deleted > 0) {
             trainingClassMapper.updateStudentCount(classId, -1);
@@ -220,6 +249,7 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     // == Class Course Management ==
     @Override
     public List<CourseVO> getCoursesByClassId(Long classId) {
+        authUtil.requireTeacher();
         List<CourseVO> courses = courseClassMapper.getCoursesByClassId(classId);
         log.debug("查询班级课程: classId={}, count={}", classId, courses == null ? 0 : courses.size());
         return courses;
@@ -227,12 +257,14 @@ public class TrainingClassServiceImpl implements TrainingClassService {
 
     @Override
     public List<CourseVO> getAvailableCoursesForClass(Long classId) {
+        authUtil.requireTeacher();
         return courseClassMapper.getAvailableCoursesForClass(classId);
     }
 
     @Override
     @Transactional
     public boolean addCourseToClass(Long classId, Long courseId) {
+        authUtil.requireClassTeacher(classId);
         try {
             // 1. 添加课程到班级
             CourseClass cc = new CourseClass();
@@ -300,6 +332,7 @@ public class TrainingClassServiceImpl implements TrainingClassService {
     @Override
     @Transactional
     public boolean removeCourseFromClass(Long classId, Long courseId) {
+        authUtil.requireClassTeacher(classId);
         boolean success = courseClassMapper.deleteByClassIdAndCourseId(classId, courseId) > 0;
         log.info("移除班级课程: classId={}, courseId={}, success={}", classId, courseId, success);
         return success;

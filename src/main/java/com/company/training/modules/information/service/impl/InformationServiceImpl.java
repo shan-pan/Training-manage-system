@@ -1,5 +1,7 @@
 package com.company.training.modules.information.service.impl;
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.web.BusinessException;
 import com.company.training.modules.information.entity.Information;
 import com.company.training.modules.information.entity.InformationCollection;
 import com.company.training.modules.information.entity.InformationComments;
@@ -43,10 +45,20 @@ public class InformationServiceImpl implements InformationService {
     private InformationCommentsLikeMapper informationCommentsLikeMapper;
 
     @Autowired
+    private AuthUtil authUtil;
+
+    @Autowired
     private MessageService messageService;
 
     @Override
     public Information createInformation(Information information) {
+        authUtil.requireTeacher();
+        Long teacherId = authUtil.currentTeacherId();
+        if (information.getTeaId() == null) {
+            information.setTeaId(teacherId);
+        } else if (!teacherId.equals(information.getTeaId())) {
+            throw new BusinessException(403, "只能发布自己的资讯");
+        }
         information.setCreateTime(new Date());
         information.setUpdateTime(new Date());
         information.setDeleted(0);
@@ -61,7 +73,11 @@ public class InformationServiceImpl implements InformationService {
     
     @Override
     public Information getInformationById(Long id) {
-        return informationMapper.selectByPrimaryKey(id);
+        Information information = informationMapper.selectByPrimaryKey(id);
+        if (information == null) {
+            throw new BusinessException(404, "资讯不存在");
+        }
+        return information;
     }
     
     @Override
@@ -102,6 +118,8 @@ public class InformationServiceImpl implements InformationService {
     
     @Override
     public Information updateInformation(Information information) {
+        authUtil.requireTeacher();
+        requireOwnInformation(information.getId());
         information.setUpdateTime(new Date());
         
         // 确保统计字段不为 null，如果为 null 则设置为 0
@@ -122,18 +140,24 @@ public class InformationServiceImpl implements InformationService {
 
     @Override
     public boolean deleteInformation(Long id) {
+        authUtil.requireTeacher();
+        requireOwnInformation(id);
         boolean success = informationMapper.deleteByPrimaryKey(id) > 0;
         log.info("删除资讯: id={}, success={}", id, success);
-        return success;
+        if (!success) {
+            throw new BusinessException("删除失败");
+        }
+        return true;
     }
     
     @Override
     @Transactional
     public boolean likeInformation(Long stuId, Long infoId) {
+        authUtil.requireSelfOrTeacher(stuId);
         // 检查是否已点赞（只查询未删除的记录）
         InformationLike existingLike = informationLikeMapper.selectByStuIdAndInfoId(stuId, infoId);
         if (existingLike != null) {
-            return false; // 已经点赞过
+            throw new BusinessException("已经点赞过了");
         }
         
         // 检查是否存在已删除的记录
@@ -164,6 +188,7 @@ public class InformationServiceImpl implements InformationService {
     @Override
     @Transactional
     public boolean unlikeInformation(Long stuId, Long infoId) {
+        authUtil.requireSelfOrTeacher(stuId);
         int result = informationLikeMapper.deleteByStuIdAndInfoId(stuId, infoId);
         if (result > 0) {
             // 更新资讯点赞数
@@ -171,21 +196,23 @@ public class InformationServiceImpl implements InformationService {
             informationMapper.updateLikeCount(infoId, likeCount);
             return true;
         }
-        return false;
+        throw new BusinessException("取消点赞失败");
     }
     
     @Override
     public boolean isLiked(Long stuId, Long infoId) {
+        authUtil.requireSelfOrTeacher(stuId);
         return informationLikeMapper.selectByStuIdAndInfoId(stuId, infoId) != null;
     }
     
     @Override
     @Transactional
     public boolean collectInformation(Long stuId, Long infoId) {
+        authUtil.requireSelfOrTeacher(stuId);
         // 检查是否已收藏（只查询未删除的记录）
         InformationCollection existingCollection = informationCollectionMapper.selectByStuIdAndInfoId(stuId, infoId);
         if (existingCollection != null) {
-            return false; // 已经收藏过
+            throw new BusinessException("已经收藏过了");
         }
         
         // 检查是否存在已删除的记录
@@ -216,6 +243,7 @@ public class InformationServiceImpl implements InformationService {
     @Override
     @Transactional
     public boolean uncollectInformation(Long stuId, Long infoId) {
+        authUtil.requireSelfOrTeacher(stuId);
         int result = informationCollectionMapper.deleteByStuIdAndInfoId(stuId, infoId);
         if (result > 0) {
             // 更新资讯收藏数
@@ -223,16 +251,18 @@ public class InformationServiceImpl implements InformationService {
             informationMapper.updateCollectionCount(infoId, collectionCount);
             return true;
         }
-        return false;
+        throw new BusinessException("取消收藏失败");
     }
     
     @Override
     public boolean isCollected(Long stuId, Long infoId) {
+        authUtil.requireSelfOrTeacher(stuId);
         return informationCollectionMapper.selectByStuIdAndInfoId(stuId, infoId) != null;
     }
     
     @Override
     public List<InformationCollection> getCollectionsByStudentId(Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         return informationCollectionMapper.selectByStudentId(stuId);
     }
     
@@ -287,7 +317,15 @@ public class InformationServiceImpl implements InformationService {
     }
 
     @Override
+    public InformationComments createCommentForCurrentUser(Long infoId, InformationComments comment) {
+        comment.setInfoId(infoId);
+        comment.setUserId(authUtil.currentUser().getId());
+        return createComment(comment);
+    }
+
+    @Override
     public PageInfo<InformationCommentsDTO> getCommentPage(Integer pageNum, Integer pageSize, String keyword) {
+        authUtil.requireTeacher();
         int page = pageNum != null && pageNum > 0 ? pageNum : 1;
         int size = pageSize != null && pageSize > 0 ? pageSize : 10;
         PageHelper.startPage(page, size);
@@ -303,7 +341,11 @@ public class InformationServiceImpl implements InformationService {
     @Transactional
     public boolean deleteComment(Long commentId) {
         InformationComments comment = informationCommentsMapper.selectByPrimaryKey(commentId);
-        if (comment != null) {
+        if (comment == null) {
+            throw new BusinessException(404, "评论不存在");
+        }
+        authUtil.requireCommentOwnerOrTeacher(comment.getUserId(), null);
+        {
             int result = informationCommentsMapper.deleteByPrimaryKey(commentId);
             if (result > 0) {
                 // 更新资讯评论数
@@ -313,16 +355,17 @@ public class InformationServiceImpl implements InformationService {
                 return true;
             }
         }
-        return false;
+        throw new BusinessException("删除评论失败");
     }
     
     @Override
     @Transactional
     public boolean likeComment(Long stuId, Long commentId) {
+        authUtil.requireSelfOrTeacher(stuId);
         // 检查是否已点赞
         InformationCommentsLike existingLike = informationCommentsLikeMapper.selectByStuIdAndCommentId(stuId, commentId);
         if (existingLike != null) {
-            return false; // 已经点赞过
+            throw new BusinessException("已经点赞过了");
         }
         
         // 创建点赞记录
@@ -344,6 +387,7 @@ public class InformationServiceImpl implements InformationService {
     @Override
     @Transactional
     public boolean unlikeComment(Long stuId, Long commentId) {
+        authUtil.requireSelfOrTeacher(stuId);
         int result = informationCommentsLikeMapper.deleteByStuIdAndCommentId(stuId, commentId);
         if (result > 0) {
             // 更新评论点赞数
@@ -351,11 +395,23 @@ public class InformationServiceImpl implements InformationService {
             informationCommentsMapper.updateLikeCount(commentId, likeCount);
             return true;
         }
-        return false;
+        throw new BusinessException("取消点赞失败");
     }
     
     @Override
     public boolean isCommentLiked(Long stuId, Long commentId) {
+        authUtil.requireSelfOrTeacher(stuId);
         return informationCommentsLikeMapper.selectByStuIdAndCommentId(stuId, commentId) != null;
+    }
+
+    private void requireOwnInformation(Long id) {
+        Information information = informationMapper.selectByPrimaryKey(id);
+        if (information == null) {
+            throw new BusinessException(404, "资讯不存在");
+        }
+        Long teacherId = authUtil.currentTeacherId();
+        if (information.getTeaId() == null || !teacherId.equals(information.getTeaId())) {
+            throw new BusinessException(403, "只能操作自己的资讯");
+        }
     }
 }

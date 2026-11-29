@@ -1,9 +1,12 @@
 package com.company.training.modules.dashboard.mapper;
 
+import com.company.training.modules.dashboard.vo.LatestCommentVO;
+import com.company.training.modules.dashboard.vo.LatestCourseVO;
+import com.company.training.modules.dashboard.vo.LatestPurchaseVO;
+import com.company.training.modules.dashboard.vo.TrendPointVO;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.Map;
 
 public interface DashboardMapper {
     
@@ -36,21 +39,21 @@ public interface DashboardMapper {
      * @param limit 限制条数
      * @return 最新评论列表
      */
-    List<Map<String, Object>> getLatestComments(@Param("limit") int limit);
+    List<LatestCommentVO> getLatestComments(@Param("limit") int limit);
     
     /**
      * 获取最新课程（前5条）
      * @param limit 限制条数
      * @return 最新课程列表
      */
-    List<Map<String, Object>> getLatestCourses(@Param("limit") int limit);
+    List<LatestCourseVO> getLatestCourses(@Param("limit") int limit);
     
     /**
      * 获取最新购买记录（前5条）
      * @param limit 限制条数
      * @return 最新购买记录列表
      */
-    List<Map<String, Object>> getLatestPurchases(@Param("limit") int limit);
+    List<LatestPurchaseVO> getLatestPurchases(@Param("limit") int limit);
 
     Long getTeacherCourseCount(@Param("teaId") Long teaId);
 
@@ -60,9 +63,9 @@ public interface DashboardMapper {
 
     Long getTeacherRevenue(@Param("teaId") Long teaId);
 
-    List<Map<String, Object>> getOrderTrend(@Param("days") int days);
+    List<TrendPointVO> getOrderTrend(@Param("days") int days);
 
-    List<Map<String, Object>> getStudentTrend(@Param("days") int days);
+    List<TrendPointVO> getStudentTrend(@Param("days") int days);
 
-    List<Map<String, Object>> getCheckinTrend(@Param("days") int days);
+    List<TrendPointVO> getCheckinTrend(@Param("days") int days);
 }

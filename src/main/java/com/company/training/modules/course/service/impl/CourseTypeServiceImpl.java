@@ -1,6 +1,7 @@
 package com.company.training.modules.course.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
 import com.company.training.modules.course.entity.CourseType;
 import com.company.training.common.web.BusinessException;
 import com.company.training.modules.course.mapper.CourseTypeMapper;
@@ -17,6 +18,9 @@ public class CourseTypeServiceImpl implements CourseTypeService {
 
     @Autowired
     private CourseTypeMapper courseTypeMapper;
+
+    @Autowired
+    private AuthUtil authUtil;
 
     @Override
     public List<CourseType> getCourseTypeTree() {
@@ -51,6 +55,7 @@ public class CourseTypeServiceImpl implements CourseTypeService {
     @Override
     @Transactional
     public CourseType createType(CourseType courseType) {
+        authUtil.requireTeacher();
         validateName(courseType.getTypeName());
         Long parentId = courseType.getParentTypeId() != null ? courseType.getParentTypeId() : 0L;
         validateParent(parentId, null);
@@ -66,6 +71,7 @@ public class CourseTypeServiceImpl implements CourseTypeService {
     @Override
     @Transactional
     public boolean updateType(Long id, CourseType courseType) {
+        authUtil.requireTeacher();
         CourseType existing = courseTypeMapper.selectByPrimaryKey(id);
         if (existing == null) {
             throw new BusinessException(404, "课程分类不存在");
@@ -84,6 +90,7 @@ public class CourseTypeServiceImpl implements CourseTypeService {
     @Override
     @Transactional
     public boolean deleteType(Long id) {
+        authUtil.requireTeacher();
         CourseType existing = courseTypeMapper.selectByPrimaryKey(id);
         if (existing == null) {
             throw new BusinessException(404, "课程分类不存在");

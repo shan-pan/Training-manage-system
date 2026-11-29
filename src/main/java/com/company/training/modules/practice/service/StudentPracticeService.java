@@ -15,6 +15,14 @@ public interface StudentPracticeService {
 
     boolean deleteStudentPractice(Long id);
 
+    // -------------------- Controller 用例：当前学生 --------------------
+
+    boolean saveStudentPracticeForCurrentStudent(StudentPractice studentPractice);
+
+    boolean updateStudentPracticeForCurrentStudent(StudentPractice studentPractice);
+
+    boolean deleteStudentPracticeForCurrentStudent(Long id);
+
     boolean deleteByStudentAndPractice(Long studentId, Long practiceId);
 
     StudentPractice getStudentPracticeByStudentAndPractice(Long studentId, Long practiceId);

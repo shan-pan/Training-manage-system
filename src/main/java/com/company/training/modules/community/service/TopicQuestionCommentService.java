@@ -11,6 +11,8 @@ public interface TopicQuestionCommentService {
     List<TopicQuestionComment> getCommentsWithUserInfoByQuestionId(Long qId);
     // 创建评论
     void createComment(TopicQuestionComment comment);
+    // 当前登录用户创建评论，返回带用户信息的评论
+    TopicQuestionComment createCommentForCurrentUser(Long qId, TopicQuestionComment comment);
     // 删除评论
     void deleteComment(Long commentId);
     // 点赞评论

@@ -1,6 +1,8 @@
 package com.company.training.modules.teacher.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.modules.teacher.dto.TeacherProfileDTO;
 import com.company.training.modules.teacher.dto.TeacherUserDTO;
 import com.company.training.modules.teacher.entity.Teacher;
 import com.company.training.modules.auth.entity.User;
@@ -9,17 +11,14 @@ import com.company.training.modules.course.mapper.CourseMapper;
 import com.company.training.modules.teacher.mapper.TeacherMapper;
 import com.company.training.modules.auth.mapper.UserMapper;
 import com.company.training.modules.teacher.service.TeacherService;
+import com.company.training.modules.teacher.vo.CurrentTeacherVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-
-import com.company.training.common.security.JwtUtil;
 
 @Slf4j
 @Service
@@ -32,13 +31,13 @@ public class TeacherServiceImpl implements TeacherService {
     private UserMapper userMapper;
     
     @Autowired
-    private JwtUtil jwtUtil;
-
-    @Autowired
     private CourseMapper courseMapper;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AuthUtil authUtil;
 
     @Override
     public List<Teacher> getAllTeachers() {
@@ -46,64 +45,49 @@ public class TeacherServiceImpl implements TeacherService {
     }
     
     @Override
-    public Map<String, Object> getCurrentUserInfo(String token) {
-        Long userId = parseUserIdFromToken(token);
-        
-        // 根据用户ID查询用户信息
+    public CurrentTeacherVO getCurrentUserInfoForCurrentTeacher() {
+        Long userId = authUtil.currentUserId();
+
         User user = userMapper.findById(userId);
         if (user == null) {
-            throw new RuntimeException("用户不存在");
+            throw new BusinessException(404, "用户不存在");
         }
-        
-        // 根据用户ID查询教师信息（通过user_id字段关联）
+
         Teacher teacher = teacherMapper.selectByUserId(userId);
         if (teacher == null) {
-            throw new RuntimeException("教师信息不存在");
+            throw new BusinessException(404, "教师信息不存在");
         }
-        
-        Map<String, Object> result = new HashMap<>();
-        result.put("id", teacher.getId());
-        result.put("username", user.getUsername());  // 用户表的用户名作为"账号"
-        result.put("teaName", teacher.getTeaName()); // 教师表的教师姓名
-        result.put("pic", user.getPic());            // 用户表的头像
-        result.put("coursNum", teacher.getCoursNum());
-        result.put("role", user.getRole());
 
+        CurrentTeacherVO result = new CurrentTeacherVO();
+        result.setId(teacher.getId());
+        result.setUsername(user.getUsername());
+        result.setTeaName(teacher.getTeaName());
+        result.setPic(user.getPic());
+        result.setCoursNum(teacher.getCoursNum());
+        result.setRole(user.getRole());
         return result;
     }
-    
+
     @Override
-    public void updateProfile(String token, Map<String, Object> profileData) {
-        Long userId = parseUserIdFromToken(token);
-        
-        // 更新用户表的头像
-        if (profileData.containsKey("pic")) {
+    public void updateProfileForCurrentTeacher(TeacherProfileDTO profileDTO) {
+        Long userId = authUtil.currentUserId();
+
+        if (profileDTO.getPic() != null) {
             User user = new User();
             user.setId(userId);
-            user.setPic((String) profileData.get("pic"));
+            user.setPic(profileDTO.getPic());
             userMapper.updateUserProfile(user);
         }
-        
-        // 更新教师表的姓名
-        if (profileData.containsKey("teaName")) {
+
+        if (profileDTO.getTeaName() != null) {
             Teacher teacher = teacherMapper.selectByUserId(userId);
             if (teacher != null) {
-                teacher.setTeaName((String) profileData.get("teaName"));
+                teacher.setTeaName(profileDTO.getTeaName());
                 teacherMapper.updateByPrimaryKey(teacher);
             }
         }
     }
-    
-    // 简化的token解析方法
-    private Long parseUserIdFromToken(String token) {
-        try {
-            // 使用注入的jwtUtil实例
-            return jwtUtil.parseUserId(token);
-        } catch (Exception e) {
-            throw new RuntimeException("Token解析失败: " + e.getMessage());
-        }
-    }
-    
+
     // 在TeacherServiceImpl中实现方法
     @Override
     public Teacher getTeacherById(Long id) {
@@ -126,6 +110,7 @@ public class TeacherServiceImpl implements TeacherService {
     @Override
     @Transactional
     public Teacher createTeacherWithUser(TeacherUserDTO dto) {
+        authUtil.requireAdmin();
         if (dto.getPassword() == null || dto.getPassword().isBlank()) {
             throw new BusinessException("新增教师时密码不能为空");
         }
@@ -163,6 +148,7 @@ public class TeacherServiceImpl implements TeacherService {
     @Override
     @Transactional
     public Teacher updateTeacher(Long id, TeacherUserDTO dto) {
+        authUtil.requireSelfTeacher(id);
         Teacher teacher = teacherMapper.selectByPrimaryKey(id);
         if (teacher == null) {
             throw new BusinessException(404, "教师不存在");
@@ -202,6 +188,7 @@ public class TeacherServiceImpl implements TeacherService {
     @Override
     @Transactional
     public void deleteTeacher(Long id) {
+        authUtil.requireAdmin();
         Teacher teacher = teacherMapper.selectByPrimaryKey(id);
         if (teacher == null) {
             throw new BusinessException(404, "教师不存在");
@@ -216,6 +203,7 @@ public class TeacherServiceImpl implements TeacherService {
 
     @Override
     public boolean changePassword(Long id, String oldPassword, String newPassword) {
+        authUtil.requireSelfTeacher(id);
         Teacher teacher = teacherMapper.selectByPrimaryKey(id);
         if (teacher == null) {
             throw new BusinessException(404, "教师不存在");
@@ -243,6 +231,7 @@ public class TeacherServiceImpl implements TeacherService {
 
     @Override
     public Teacher getTeacherAccount(Long id) {
+        authUtil.requireSelfTeacher(id);
         return getTeacherById(id);
     }
 }

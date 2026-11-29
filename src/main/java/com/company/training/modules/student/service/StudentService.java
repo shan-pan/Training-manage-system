@@ -4,10 +4,7 @@ import com.company.training.modules.learning.dto.CheckinResultDTO;
 import com.company.training.modules.student.dto.StudentProfileDTO;
 import com.company.training.modules.student.dto.StudentUserDTO;
 import com.company.training.modules.student.entity.Student;
-import com.company.training.modules.order.entity.StudentOrder;
-import com.company.training.modules.order.entity.StudentOrderDetail;
 import com.company.training.modules.clazz.entity.TrainingClass;
-import com.company.training.modules.course.entity.Course;
 import com.company.training.modules.clazz.vo.ClassCourseVO;
 import com.company.training.modules.student.vo.StudentQueryVO;
 import com.company.training.modules.student.vo.StudentVO;
@@ -27,17 +24,20 @@ public interface StudentService {
     // 学生个人中心
     StudentVO getStudentProfile(Long userId);
     StudentVO updateStudentProfile(Long userId, StudentProfileDTO profileDTO);
-    
-    // 购买相关方法
-    boolean checkCoursePurchased(Long stuId, Long courseId);
-    boolean purchaseCourse(Long stuId, Long courseId, Long coursePrice, String courseName, String teacherName, String coursePic);
-    List<StudentOrderDetail> getPurchasedCourses(Long stuId);
 
-    // 订单状态：2 取消（仅待支付）、3 退款（仅已支付）
-    StudentOrder updateOrderStatus(Long orderId, Integer status, Long userId);
+    // -------------------- Controller 用例 --------------------
 
-    // 待支付订单支付：0 -> 1，扣积分并累加课程购买量
-    StudentOrder payOrder(Long orderId, Long userId);
+    /** 当前用户可见的学生列表（学生仅返回展示字段） */
+    List<StudentVO> getAllActiveStudentsForCurrentUser();
+
+    /** 教师查看学生详情 */
+    StudentVO getStudentByIdForCurrentUser(Long id);
+
+    /** 当前学生个人资料 */
+    StudentVO getStudentProfileForCurrentUser();
+
+    /** 当前学生更新个人资料 */
+    StudentVO updateStudentProfileForCurrentStudent(StudentProfileDTO profileDTO);
     
     // 签到相关方法
     CheckinResultDTO performCheckin(Long stuId);

@@ -1,6 +1,7 @@
-package com.company.training.common.security;
+package com.company.training.common.filter;
 
-import com.company.training.common.security.JwtUtil;
+import com.company.training.common.util.JwtUtil;
+import com.company.training.common.util.UserContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,29 +36,35 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-
-        if (!authEnabled || isWhitelisted(request)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        String token = request.getHeader("Authorization");
-        if (token == null || token.isBlank()) {
-            log.warn("认证失败: {} {} 未携带 token, ip={}",
-                    request.getMethod(), request.getRequestURI(), request.getRemoteAddr());
-            writeUnauthorized(response, "未提供有效的认证令牌");
-            return;
-        }
-
+        // 线程池复用场景下先清理一次，避免残留上一个请求的用户
+        UserContext.clear();
         try {
-            Long userId = jwtUtil.parseUserId(token);
-            request.setAttribute(ATTR_USER_ID, userId);
-            log.debug("认证通过: userId={}, {} {}", userId, request.getMethod(), request.getRequestURI());
-            filterChain.doFilter(request, response);
-        } catch (Exception e) {
-            log.warn("认证失败: {} {} token 无效或过期, ip={}, reason={}",
-                    request.getMethod(), request.getRequestURI(), request.getRemoteAddr(), e.getMessage());
-            writeUnauthorized(response, "Token无效或已过期");
+            if (!authEnabled || isWhitelisted(request)) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            String token = request.getHeader("Authorization");
+            if (token == null || token.isBlank()) {
+                log.warn("认证失败: {} {} 未携带 token, ip={}",
+                        request.getMethod(), request.getRequestURI(), request.getRemoteAddr());
+                writeUnauthorized(response, "未提供有效的认证令牌");
+                return;
+            }
+
+            try {
+                Long userId = jwtUtil.parseUserId(token);
+                UserContext.setUserId(userId);
+                request.setAttribute(ATTR_USER_ID, userId);
+                log.debug("认证通过: userId={}, {} {}", userId, request.getMethod(), request.getRequestURI());
+                filterChain.doFilter(request, response);
+            } catch (Exception e) {
+                log.warn("认证失败: {} {} token 无效或过期, ip={}, reason={}",
+                        request.getMethod(), request.getRequestURI(), request.getRemoteAddr(), e.getMessage());
+                writeUnauthorized(response, "Token无效或已过期");
+            }
+        } finally {
+            UserContext.clear();
         }
     }
 

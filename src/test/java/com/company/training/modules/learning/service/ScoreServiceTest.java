@@ -72,8 +72,8 @@ class ScoreServiceTest {
 
         var summary = scoreService.summary(1002L);
 
-        assertEquals(300L, summary.get("total"));
-        assertEquals(15L, summary.get("today"));
-        assertEquals(15L, summary.get("week"));
+        assertEquals(300L, summary.getTotal());
+        assertEquals(15L, summary.getToday());
+        assertEquals(15L, summary.getWeek());
     }
 }

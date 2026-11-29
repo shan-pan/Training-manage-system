@@ -1,6 +1,8 @@
 package com.company.training.modules.community.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.web.BusinessException;
 import com.company.training.modules.community.entity.TopicQuestionComment;
 import com.company.training.modules.community.service.TopicQuestionCommentService;
 import com.company.training.modules.student.entity.Student;
@@ -27,6 +29,9 @@ public class TopicQuestionCommentServiceImpl implements TopicQuestionCommentServ
     
     @Autowired
     private TeacherMapper teacherMapper;
+
+    @Autowired
+    private AuthUtil authUtil;
 
     // 根据问题ID获取评论列表
     public List<TopicQuestionComment> getCommentsByQuestionId(Long qId) {
@@ -77,8 +82,20 @@ public class TopicQuestionCommentServiceImpl implements TopicQuestionCommentServ
                 comment.getId(), comment.getQId(), comment.getStuId(), comment.getTeaId());
     }
 
+    public TopicQuestionComment createCommentForCurrentUser(Long qId, TopicQuestionComment comment) {
+        comment.setQId(qId);
+        comment.setUserId(authUtil.currentUser().getId());
+        createComment(comment);
+        return getCommentWithUserInfoById(comment.getId());
+    }
+
     // 删除评论
     public void deleteComment(Long commentId) {
+        TopicQuestionComment comment = topicQuestionCommentMapper.getCommentWithUserInfoById(commentId);
+        if (comment == null) {
+            throw new BusinessException(404, "评论不存在");
+        }
+        authUtil.requireCommentOwnerOrTeacher(null, comment.getStuId());
         topicQuestionCommentMapper.deleteComment(commentId);
         log.info("删除话题评论: commentId={}", commentId);
     }
@@ -86,6 +103,7 @@ public class TopicQuestionCommentServiceImpl implements TopicQuestionCommentServ
     // 点赞评论：按学生记录状态，避免重复点赞导致计数漂移
     @Transactional
     public void likeComment(Long commentId, Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         Integer current = topicQuestionCommentMapper.selectCommentLike(stuId, commentId);
         if (current == null) {
             topicQuestionCommentMapper.upsertCommentLike(stuId, commentId, 1);
@@ -99,6 +117,7 @@ public class TopicQuestionCommentServiceImpl implements TopicQuestionCommentServ
     // 取消点赞评论
     @Transactional
     public void unlikeComment(Long commentId, Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         Integer current = topicQuestionCommentMapper.selectCommentLike(stuId, commentId);
         if (current != null && current == 1) {
             topicQuestionCommentMapper.upsertCommentLike(stuId, commentId, 0);
@@ -108,6 +127,7 @@ public class TopicQuestionCommentServiceImpl implements TopicQuestionCommentServ
 
     // 查询学生是否已点赞该评论
     public boolean isCommentLiked(Long commentId, Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         return Integer.valueOf(1).equals(topicQuestionCommentMapper.selectCommentLike(stuId, commentId));
     }
 

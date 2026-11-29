@@ -8,6 +8,12 @@ public interface FileStorageService {
 
     UploadResultVO store(MultipartFile file, FileType type, Long uploaderUserId);
 
+    /** 当前登录用户上传（视频要求教师身份） */
+    UploadResultVO storeForCurrentUser(MultipartFile file, FileType type);
+
+    /** 当前登录用户删除文件 */
+    boolean deleteForCurrentUser(String apiType, String filename);
+
     /**
      * 删除文件：校验上传人/教师身份，并拒绝删除仍被业务表引用的文件。
      *

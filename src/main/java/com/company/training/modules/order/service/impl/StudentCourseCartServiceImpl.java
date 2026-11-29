@@ -2,6 +2,15 @@ package com.company.training.modules.order.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
 import com.company.training.modules.order.service.StudentCourseCartService;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.modules.order.vo.AddToCartVO;
+import com.company.training.modules.order.vo.CartCheckVO;
+import com.company.training.modules.order.vo.CartCountVO;
+import com.company.training.modules.order.vo.CartCourseVO;
+import com.company.training.modules.order.vo.CartItemVO;
+import com.company.training.modules.order.vo.CartListVO;
+import com.company.training.modules.order.vo.CartOperationVO;
+import com.company.training.modules.order.vo.CheckoutVO;
 import com.company.training.modules.student.entity.Student;
 import com.company.training.modules.order.entity.StudentCourseCart;
 import com.company.training.modules.order.entity.StudentOrder;
@@ -42,6 +51,9 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
     @Autowired
     private MessageService messageService;
 
+    @Autowired
+    private AuthUtil authUtil;
+
     @Override
     public boolean addToCart(Long stuId, Long couId) {
         try {
@@ -72,23 +84,23 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
     }
     
     @Override
-    public Map<String, Object> addToCartWithDetails(Long stuId, Long couId) {
-        Map<String, Object> result = new HashMap<>();
-        
+    public AddToCartVO addToCartWithDetails(Long stuId, Long couId) {
+        AddToCartVO result = new AddToCartVO();
+
         try {
             // 检查是否已在购物车中
             if (isInCart(stuId, couId)) {
                 log.debug("加购失败，课程已在购物车: stuId={}, couId={}", stuId, couId);
-                result.put("success", false);
-                result.put("message", "课程已在购物车中");
+                result.setSuccess(false);
+                result.setMessage("课程已在购物车中");
                 return result;
             }
 
             // 检查是否已购买
             if (orderMapper.selectOrderDetailByStuIdAndCourseId(stuId, couId) != null) {
                 log.info("加购失败，课程已购买: stuId={}, couId={}", stuId, couId);
-                result.put("success", false);
-                result.put("message", "课程已购买");
+                result.setSuccess(false);
+                result.setMessage("课程已购买");
                 return result;
             }
 
@@ -96,32 +108,32 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
             Map<String, Object> courseInfo = courseMapper.selectCourseById(couId);
             if (courseInfo == null) {
                 log.warn("加购失败，课程不存在: stuId={}, couId={}", stuId, couId);
-                result.put("success", false);
-                result.put("message", "课程不存在");
+                result.setSuccess(false);
+                result.setMessage("课程不存在");
                 return result;
             }
-            
+
             StudentCourseCart cart = new StudentCourseCart(stuId, couId);
             cart.setCreateTime(LocalDateTime.now());
             cart.setUpdateTime(LocalDateTime.now());
             cart.setDeleted(0);
-            
+
             if (cartMapper.insert(cart) > 0) {
                 log.info("加入购物车: stuId={}, couId={}", stuId, couId);
-                result.put("success", true);
-                result.put("message", "添加到购物车成功");
-                result.put("courseInfo", courseInfo);
+                result.setSuccess(true);
+                result.setMessage("添加到购物车成功");
+                result.setCourseInfo(CartCourseVO.fromMap(courseInfo));
             } else {
-                result.put("success", false);
-                result.put("message", "添加到购物车失败");
+                result.setSuccess(false);
+                result.setMessage("添加到购物车失败");
             }
 
         } catch (Exception e) {
             log.error("加入购物车失败: stuId={}, couId={}", stuId, couId, e);
-            result.put("success", false);
-            result.put("message", "添加到购物车失败：" + e.getMessage());
+            result.setSuccess(false);
+            result.setMessage("添加到购物车失败：" + e.getMessage());
         }
-        
+
         return result;
     }
     
@@ -175,9 +187,16 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
     }
 
     @Override
-    public List<Map<String, Object>> getCartList(Long stuId) {
+    public List<CartItemVO> getCartList(Long stuId) {
         try {
-            return cartMapper.selectCartWithCourseInfo(stuId);
+            List<Map<String, Object>> rows = cartMapper.selectCartWithCourseInfo(stuId);
+            List<CartItemVO> result = new ArrayList<>();
+            if (rows != null) {
+                for (Map<String, Object> row : rows) {
+                    result.add(CartItemVO.fromMap(row));
+                }
+            }
+            return result;
         } catch (Exception e) {
             log.error("查询购物车列表失败: stuId={}", stuId, e);
             return new ArrayList<>();
@@ -196,7 +215,7 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
     
     @Override
     @Transactional
-    public Map<String, Object> checkoutCart(Long stuId, List<Long> couIds) {
+    public CheckoutVO checkoutCart(Long stuId, List<Long> couIds) {
         if (couIds == null || couIds.isEmpty()) {
             throw new BusinessException("请选择要购买的课程");
         }
@@ -205,20 +224,20 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
             throw new BusinessException(404, "学生信息不存在");
         }
 
-        List<Map<String, Object>> cartItems = getCartList(stuId);
-        List<Map<String, Object>> selectedItems = new ArrayList<>();
+        List<CartItemVO> cartItems = getCartList(stuId);
+        List<CartItemVO> selectedItems = new ArrayList<>();
         List<Long> selectedIds = new ArrayList<>();
         long totalPoints = 0;
 
-        for (Map<String, Object> item : cartItems) {
-            Long couId = toLong(item.get("couId"));
+        for (CartItemVO item : cartItems) {
+            Long couId = item.getCouId();
             if (couId == null || !couIds.contains(couId)) {
                 continue;
             }
             selectedItems.add(item);
             selectedIds.add(couId);
             // 价格单位为元，积分 = 价格 * 10
-            totalPoints += toLong(item.get("couPrice")) * 10L;
+            totalPoints += priceAsLong(item) * 10L;
         }
 
         if (selectedItems.isEmpty()) {
@@ -250,14 +269,14 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
             throw new BusinessException("创建订单失败");
         }
 
-        for (Map<String, Object> item : selectedItems) {
+        for (CartItemVO item : selectedItems) {
             StudentOrderDetail orderDetail = new StudentOrderDetail();
             orderDetail.setOrderId(order.getId());
-            orderDetail.setCouId(toLong(item.get("couId")));
-            orderDetail.setCouPrice(toLong(item.get("couPrice")));
-            orderDetail.setCouName((String) item.get("couName"));
-            orderDetail.setTeaName((String) item.get("teaName"));
-            orderDetail.setCouPic((String) item.get("couPic"));
+            orderDetail.setCouId(item.getCouId());
+            orderDetail.setCouPrice(priceAsLong(item));
+            orderDetail.setCouName(item.getCouName());
+            orderDetail.setTeaName(item.getTeaName());
+            orderDetail.setCouPic(item.getCouPic());
             orderDetail.setCreateTime(LocalDateTime.now());
             orderDetail.setUpdateTime(LocalDateTime.now());
             orderDetail.setDeleted(0);
@@ -276,27 +295,101 @@ public class StudentCourseCartServiceImpl implements StudentCourseCartService {
         log.info("购物车结算: stuId={}, courseIds={}, totalPoints={}, orderId={}, remainingPoints={}",
                 stuId, selectedIds, totalPoints, order.getId(), remainingPoints);
 
-        Map<String, Object> result = new HashMap<>();
-        result.put("success", true);
-        result.put("message", "购买成功");
-        result.put("orderId", order.getId());
-        result.put("orderCode", order.getCode());
-        result.put("totalPoints", totalPoints);
-        result.put("remainingPoints", remainingPoints);
+        CheckoutVO result = new CheckoutVO();
+        result.setSuccess(true);
+        result.setMessage("购买成功");
+        result.setOrderId(order.getId());
+        result.setOrderCode(order.getCode());
+        result.setTotalPoints(totalPoints);
+        result.setRemainingPoints(remainingPoints);
         return result;
     }
 
-    private long toLong(Object value) {
-        if (value instanceof Number number) {
-            return number.longValue();
+    @Override
+    public AddToCartVO addToCartForCurrentStudent(Long couId) {
+        Long stuId = authUtil.currentStudentId();
+        AddToCartVO addResult = addToCartWithDetails(stuId, couId);
+        if (!Boolean.TRUE.equals(addResult.getSuccess())) {
+            throw new BusinessException(
+                    addResult.getMessage() != null ? addResult.getMessage() : "添加到购物车失败");
         }
-        if (value == null || String.valueOf(value).isBlank()) {
-            return 0L;
+        AddToCartVO data = new AddToCartVO();
+        data.setSuccess(true);
+        data.setMessage("添加到购物车成功");
+        data.setCartCount(getCartCount(stuId));
+        data.setCourseInfo(addResult.getCourseInfo());
+        return data;
+    }
+
+    @Override
+    public CartOperationVO removeFromCurrentStudentCart(Long couId) {
+        Long stuId = authUtil.currentStudentId();
+        if (!removeFromCart(stuId, couId)) {
+            throw new BusinessException("移除失败");
         }
-        try {
-            return Long.parseLong(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            return 0L;
+        return operation("移除成功", getCartCount(stuId));
+    }
+
+    @Override
+    public CartOperationVO removeBatchFromCurrentStudentCart(List<Long> couIds) {
+        Long stuId = authUtil.currentStudentId();
+        if (!removeBatchFromCart(stuId, couIds)) {
+            throw new BusinessException("批量移除失败");
         }
+        return operation("批量移除成功", getCartCount(stuId));
+    }
+
+    @Override
+    public CartOperationVO clearCurrentStudentCart() {
+        Long stuId = authUtil.currentStudentId();
+        clearCart(stuId);
+        return operation("清空购物车成功", 0);
+    }
+
+    @Override
+    public CartCheckVO checkForCurrentStudent(Long couId) {
+        Long stuId = authUtil.currentStudentId();
+        CartCheckVO data = new CartCheckVO();
+        data.setSuccess(true);
+        data.setInCart(isInCart(stuId, couId));
+        return data;
+    }
+
+    @Override
+    public CartListVO listForCurrentStudent() {
+        Long stuId = authUtil.currentStudentId();
+        List<CartItemVO> cartList = getCartList(stuId);
+        CartListVO data = new CartListVO();
+        data.setSuccess(true);
+        data.setData(cartList);
+        data.setCount(cartList.size());
+        return data;
+    }
+
+    @Override
+    public CartCountVO countForCurrentStudent() {
+        Long stuId = authUtil.currentStudentId();
+        CartCountVO data = new CartCountVO();
+        data.setSuccess(true);
+        data.setCount(getCartCount(stuId));
+        return data;
+    }
+
+    @Override
+    @Transactional
+    public CheckoutVO checkoutForCurrentStudent(List<Long> couIds) {
+        return checkoutCart(authUtil.currentStudentId(), couIds);
+    }
+
+    private CartOperationVO operation(String message, Integer cartCount) {
+        CartOperationVO data = new CartOperationVO();
+        data.setSuccess(true);
+        data.setMessage(message);
+        data.setCartCount(cartCount);
+        return data;
+    }
+
+    private long priceAsLong(CartItemVO item) {
+        return item.getCouPrice() == null ? 0L : item.getCouPrice().longValue();
     }
 }

@@ -1,4 +1,4 @@
-package com.company.training.common.security;
+package com.company.training.common.util;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;

@@ -16,8 +16,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface ProgressService {
-    // 更新进度
-    boolean updateProgress(ProgressUpdateDTO dto, Long userId);
+    // 当前学生更新进度
+    boolean updateProgressForCurrentStudent(ProgressUpdateDTO dto);
     // 获取课程进度
     List<CourseProgressVO> getCourseProgressByStudent(Long stuId);
     // 获取章节进度

@@ -1,6 +1,8 @@
 package com.company.training.modules.file.service.impl;
 
+import com.company.training.common.util.AuthUtil;
 import com.company.training.common.web.BusinessException;
+import com.company.training.modules.auth.entity.User;
 import com.company.training.modules.file.entity.SysFile;
 import com.company.training.modules.file.enums.FileType;
 import com.company.training.modules.file.mapper.SysFileMapper;
@@ -41,6 +43,9 @@ public class FileStorageServiceImpl implements FileStorageService {
 
     @Autowired
     private SysFileMapper sysFileMapper;
+
+    @Autowired
+    private AuthUtil authUtil;
 
     @Value("${file.upload.image-dir:uploads/img}")
     private String imageDir;
@@ -421,5 +426,20 @@ public class FileStorageServiceImpl implements FileStorageService {
             return null;
         }
         return value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+
+    @Override
+    public UploadResultVO storeForCurrentUser(MultipartFile file, FileType type) {
+        if (type == FileType.VIDEO) {
+            authUtil.requireTeacher();
+        }
+        User user = authUtil.currentUser();
+        return store(file, type, user.getId());
+    }
+
+    @Override
+    public boolean deleteForCurrentUser(String apiType, String filename) {
+        User user = authUtil.currentUser();
+        return delete(apiType, filename, user.getId(), user.getRole());
     }
 }

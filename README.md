@@ -56,12 +56,21 @@ graph LR
 
 ```text
 浏览器 → Vite Dev Server(/api、/uploads 代理) → Spring Boot :8080
-       → JwtAuthenticationFilter(校验 token，写入 userId)
-       → Controller(参数校验 + AuthUtil 角色/归属校验)
+       → JwtAuthenticationFilter(校验 token，写入 UserContext)
+       → Controller(仅调用 Service 并返回 Result)
+       → Service(AuthUtil 角色/归属校验 + 业务 + PageHelper)
        → Service(事务与业务规则) → MyBatis Mapper → MySQL / Redis
 ```
 
 ---
+
+### 代码分层约定
+
+- **Controller**：只负责接收 DTO/路径参数、调用 Service、返回 `Result<VO>`；不再注入 Mapper、不写业务逻辑、不直接取 `HttpServletRequest`。
+- **当前用户**：`JwtAuthenticationFilter` 把 `userId` 写入 `UserContext`（ThreadLocal），Service 通过 `AuthUtil.currentUserId()` / `currentStudentId()` / `currentTeacherId()` 获取；请求结束由 Filter 统一 `clear()`。
+- **鉴权**：`requireTeacher` / `requireSelfOrTeacher` / `requireCourseAccess` 等统一在 Service 的“用例方法”中调用；Service 之间的内部领域方法不鉴权，避免破坏内部调用。
+- **DTO / VO**：请求 DTO 放 `modules/<module>/dto`，响应 VO 放 `modules/<module>/vo`；业务参数超过 3 个或使用 `@RequestBody Map` 时必须使用 DTO，接口不再返回 `Map<String,Object>`。
+- **分页**：继续使用 PageHelper 的 `PageInfo<T>`，保持前端 `list/total/...` 契约。
 
 ## 📁 目录结构
 

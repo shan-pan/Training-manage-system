@@ -1,11 +1,11 @@
 package com.company.training.modules.interaction.mapper;
 
 import com.company.training.modules.interaction.entity.StudentCourseFancy;
+import com.company.training.modules.interaction.vo.CourseFancyVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.Map;
 
 @Mapper
 public interface StudentCourseFancyMapper {
@@ -23,7 +23,7 @@ public interface StudentCourseFancyMapper {
     /**
      * 根据学生ID查询点赞的课程列表
      */
-    List<Map<String, Object>> selectFanciesByStuId(@Param("stuId") Long stuId);
+    List<CourseFancyVO> selectFanciesByStuId(@Param("stuId") Long stuId);
     
     /**
      * 逻辑删除点赞记录

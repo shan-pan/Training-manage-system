@@ -1,5 +1,7 @@
 package com.company.training.common.security;
 
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.util.UserContext;
 import com.company.training.common.web.BusinessException;
 import com.company.training.modules.auth.entity.User;
 import com.company.training.modules.auth.mapper.UserMapper;
@@ -11,13 +13,13 @@ import com.company.training.modules.student.entity.Student;
 import com.company.training.modules.student.mapper.StudentMapper;
 import com.company.training.modules.teacher.entity.Teacher;
 import com.company.training.modules.teacher.mapper.TeacherMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -46,20 +48,23 @@ class AuthUtilTest {
     @InjectMocks
     private AuthUtil authUtil;
 
-    private MockHttpServletRequest request;
 
     @BeforeEach
     void setUp() {
-        request = new MockHttpServletRequest();
-        request.setAttribute(AuthUtil.ATTR_USER_ID, 100L);
+        UserContext.setUserId(100L);
         ReflectionTestUtils.setField(authUtil, "adminUsernames", "");
+    }
+
+    @AfterEach
+    void tearDown() {
+        UserContext.clear();
     }
 
     @Test
     void requireAdminAllowsRole2() {
         when(userMapper.findById(100L)).thenReturn(user(100L, 2, "admin"));
 
-        assertDoesNotThrow(() -> authUtil.requireAdmin(request));
+        assertDoesNotThrow(() -> authUtil.requireAdmin());
     }
 
     @Test
@@ -67,7 +72,7 @@ class AuthUtilTest {
         ReflectionTestUtils.setField(authUtil, "adminUsernames", "boss, admin2");
         when(userMapper.findById(100L)).thenReturn(user(100L, 0, "boss"));
 
-        assertDoesNotThrow(() -> authUtil.requireAdmin(request));
+        assertDoesNotThrow(() -> authUtil.requireAdmin());
     }
 
     @Test
@@ -75,7 +80,7 @@ class AuthUtilTest {
         when(userMapper.findById(100L)).thenReturn(user(100L, 0, "teacher1"));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authUtil.requireAdmin(request));
+                () -> authUtil.requireAdmin());
         assertEquals(403, ex.getCode());
     }
 
@@ -84,7 +89,7 @@ class AuthUtilTest {
         when(userMapper.findById(100L)).thenReturn(user(100L, 0, "teacher1"));
         when(teacherMapper.selectByUserId(100L)).thenReturn(teacher(300L, 100L));
 
-        assertDoesNotThrow(() -> authUtil.requireSelfTeacher(request, 300L));
+        assertDoesNotThrow(() -> authUtil.requireSelfTeacher(300L));
     }
 
     @Test
@@ -93,7 +98,7 @@ class AuthUtilTest {
         when(teacherMapper.selectByUserId(100L)).thenReturn(teacher(300L, 100L));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authUtil.requireSelfTeacher(request, 301L));
+                () -> authUtil.requireSelfTeacher(301L));
         assertEquals(403, ex.getCode());
     }
 
@@ -104,7 +109,7 @@ class AuthUtilTest {
         when(studentOrderMapper.selectOrderDetailByStuIdAndCourseId(400L, 6001L))
                 .thenReturn(new StudentOrderDetail());
 
-        assertDoesNotThrow(() -> authUtil.requireCourseAccess(request, 400L, 6001L));
+        assertDoesNotThrow(() -> authUtil.requireCourseAccess(400L, 6001L));
     }
 
     @Test
@@ -114,7 +119,7 @@ class AuthUtilTest {
         when(studentOrderMapper.selectOrderDetailByStuIdAndCourseId(400L, 6001L)).thenReturn(null);
         when(studentClassMapper.countCourseForStudent(400L, 6001L)).thenReturn(1);
 
-        assertDoesNotThrow(() -> authUtil.requireCourseAccess(request, 400L, 6001L));
+        assertDoesNotThrow(() -> authUtil.requireCourseAccess(400L, 6001L));
     }
 
     @Test
@@ -125,7 +130,7 @@ class AuthUtilTest {
         when(studentClassMapper.countCourseForStudent(400L, 6001L)).thenReturn(0);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authUtil.requireCourseAccess(request, 400L, 6001L));
+                () -> authUtil.requireCourseAccess(400L, 6001L));
         assertEquals(403, ex.getCode());
     }
 
@@ -136,7 +141,7 @@ class AuthUtilTest {
         when(teacherClassMapper.selectTeachersByClassId(9001L))
                 .thenReturn(List.of(teacher(300L, 100L)));
 
-        assertDoesNotThrow(() -> authUtil.requireClassTeacher(request, 9001L));
+        assertDoesNotThrow(() -> authUtil.requireClassTeacher(9001L));
     }
 
     @Test
@@ -147,7 +152,7 @@ class AuthUtilTest {
                 .thenReturn(List.of(teacher(301L, 101L)));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authUtil.requireClassTeacher(request, 9001L));
+                () -> authUtil.requireClassTeacher(9001L));
         assertEquals(403, ex.getCode());
     }
 
@@ -155,14 +160,14 @@ class AuthUtilTest {
     void commentOwnerCanDeleteInformationComment() {
         when(userMapper.findById(100L)).thenReturn(user(100L, 1, "student1"));
 
-        assertDoesNotThrow(() -> authUtil.requireCommentOwnerOrTeacher(request, 100L, null));
+        assertDoesNotThrow(() -> authUtil.requireCommentOwnerOrTeacher(100L, null));
     }
 
     @Test
     void teacherCanDeleteAnyComment() {
         when(userMapper.findById(100L)).thenReturn(user(100L, 0, "teacher1"));
 
-        assertDoesNotThrow(() -> authUtil.requireCommentOwnerOrTeacher(request, 200L, null));
+        assertDoesNotThrow(() -> authUtil.requireCommentOwnerOrTeacher(200L, null));
     }
 
     @Test
@@ -171,7 +176,7 @@ class AuthUtilTest {
         when(studentMapper.findByUserId(100L)).thenReturn(student(400L, 100L));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> authUtil.requireCommentOwnerOrTeacher(request, 200L, 401L));
+                () -> authUtil.requireCommentOwnerOrTeacher(200L, 401L));
         assertEquals(403, ex.getCode());
     }
 

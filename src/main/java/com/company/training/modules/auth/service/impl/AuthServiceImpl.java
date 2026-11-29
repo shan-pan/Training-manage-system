@@ -8,9 +8,10 @@ import com.company.training.modules.auth.mapper.UserMapper;
 import com.company.training.modules.auth.dto.LoginRequest;
 import com.company.training.modules.auth.dto.LoginResponse;
 import com.company.training.modules.auth.service.AuthService;
+import com.company.training.modules.student.vo.StudentLoginVO;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import com.company.training.common.security.JwtUtil;
+import com.company.training.common.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Objects;
@@ -105,6 +106,23 @@ public class AuthServiceImpl implements AuthService {
                 throw new RuntimeException("学生不存在");
             }
         });
+    }
+
+    @Override
+    public StudentLoginVO studentLoginResult(LoginRequest loginRequest) {
+        StudentLoginVO result = new StudentLoginVO();
+        try {
+            LoginResponse loginResponse = studentLogin(loginRequest);
+            result.setSuccess(true);
+            result.setMessage("登录成功");
+            result.setToken(loginResponse.getToken());
+            result.setUser(loginResponse.getUserInfo());
+        } catch (RuntimeException e) {
+            log.warn("学生登录失败: {}", e.getMessage());
+            result.setSuccess(false);
+            result.setMessage(e.getMessage());
+        }
+        return result;
     }
 
     /**

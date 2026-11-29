@@ -23,7 +23,7 @@
     </select>
 
     <!-- 获取最新评论（前5条） -->
-    <select id="getLatestComments" resultType="java.util.Map">
+    <select id="getLatestComments" resultType="com.company.training.modules.dashboard.vo.LatestCommentVO">
         SELECT 
             ic.id,
             ic.content,
@@ -47,7 +47,7 @@
     </select>
 
     <!-- 获取最新课程（前5条） -->
-    <select id="getLatestCourses" resultType="java.util.Map">
+    <select id="getLatestCourses" resultType="com.company.training.modules.dashboard.vo.LatestCourseVO">
         SELECT 
             c.id,
             c.cou_name as couName,
@@ -107,7 +107,7 @@
           AND c.tea_id = #{teaId} AND c.deleted = 0
     </select>
 
-    <select id="getOrderTrend" resultType="java.util.Map">
+    <select id="getOrderTrend" resultType="com.company.training.modules.dashboard.vo.TrendPointVO">
         SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS date, COUNT(*) AS count
         FROM student_order
         WHERE deleted = 0 AND create_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
@@ -115,7 +115,7 @@
         ORDER BY DATE_FORMAT(create_time, '%Y-%m-%d')
     </select>
 
-    <select id="getStudentTrend" resultType="java.util.Map">
+    <select id="getStudentTrend" resultType="com.company.training.modules.dashboard.vo.TrendPointVO">
         SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS date, COUNT(*) AS count
         FROM student
         WHERE deleted = 0 AND create_time &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
@@ -123,7 +123,7 @@
         ORDER BY DATE_FORMAT(create_time, '%Y-%m-%d')
     </select>
 
-    <select id="getCheckinTrend" resultType="java.util.Map">
+    <select id="getCheckinTrend" resultType="com.company.training.modules.dashboard.vo.TrendPointVO">
         SELECT DATE_FORMAT(check_date, '%Y-%m-%d') AS date, COUNT(*) AS count
         FROM student_clock
         WHERE deleted = 0 AND check_date &gt;= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
@@ -132,7 +132,7 @@
     </select>
 
     <!-- 获取最新购买记录（前5条） -->
-    <select id="getLatestPurchases" resultType="java.util.Map">
+    <select id="getLatestPurchases" resultType="com.company.training.modules.dashboard.vo.LatestPurchaseVO">
         SELECT 
             so.id,
             so.code as orderCode,

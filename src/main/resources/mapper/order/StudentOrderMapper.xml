@@ -118,7 +118,7 @@
     </select>
 
     <!-- 教师端分页订单 -->
-    <select id="selectOrderPage" resultType="java.util.Map">
+    <select id="selectOrderPage" resultType="com.company.training.modules.order.vo.OrderSummaryVO">
         SELECT
             so.id AS orderId,
             so.code AS orderCode,
@@ -166,7 +166,7 @@
     </select>
 
     <!-- 获取订单及其详情信息 -->
-    <select id="selectOrderWithDetailsByStuId" resultType="java.util.Map">
+    <select id="selectOrderWithDetailsByStuId" resultType="com.company.training.modules.order.vo.OrderSummaryVO">
         SELECT
             so.id as orderId,
             so.code as orderCode,

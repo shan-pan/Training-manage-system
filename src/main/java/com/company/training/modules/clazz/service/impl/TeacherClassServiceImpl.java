@@ -1,6 +1,7 @@
 package com.company.training.modules.clazz.service.impl;
 
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
 import com.company.training.modules.clazz.service.TeacherClassService;
 import com.company.training.modules.clazz.service.TrainingClassService;
 import com.company.training.modules.teacher.entity.Teacher;
@@ -27,16 +28,22 @@ public class TeacherClassServiceImpl implements TeacherClassService {
     @Autowired
     private TrainingClassService trainingClassService;
 
+    @Autowired
+    private AuthUtil authUtil;
+
     public List<Teacher> getTeachersByClassId(Long classId) {
+        authUtil.requireTeacher();
         return teacherClassMapper.selectTeachersByClassId(classId);
     }
 
     public List<TrainingClass> getClassesByTeacherId(Long teacherId) {
+        authUtil.requireSelfTeacher(teacherId);
         return teacherClassMapper.selectClassesByTeacherId(teacherId);
     }
 
     @Transactional
     public boolean addTeacherToClass(Long classId, Long teacherId) {
+        authUtil.requireAdmin();
         if (trainingClassService.getClassById(classId) == null) {
             throw new BusinessException(404, "班级不存在");
         }
@@ -50,6 +57,7 @@ public class TeacherClassServiceImpl implements TeacherClassService {
 
     @Transactional
     public boolean removeTeacherFromClass(Long classId, Long teacherId) {
+        authUtil.requireAdmin();
         boolean success = teacherClassMapper.logicalDelete(classId, teacherId) > 0;
         log.info("班级解绑教师: classId={}, teacherId={}, success={}", classId, teacherId, success);
         return success;

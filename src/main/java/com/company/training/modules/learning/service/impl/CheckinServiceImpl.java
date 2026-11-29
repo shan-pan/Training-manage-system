@@ -1,5 +1,6 @@
 package com.company.training.modules.learning.service.impl;
 
+import com.company.training.common.util.AuthUtil;
 import com.company.training.modules.learning.dto.CheckinResultDTO;
 import com.company.training.modules.learning.dto.StudentCheckDateDTO;
 import com.company.training.modules.learning.service.CheckinService;
@@ -23,6 +24,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +51,8 @@ public class CheckinServiceImpl implements CheckinService {
     private StudentClockMapper clockMapper;
     @Autowired
     private ScoreService scoreService;
+    @Autowired
+    private AuthUtil authUtil;
 
     @Value("${app.checkin.redis-key-prefix:training:checkin:stu:}")
     private String keyPrefix;
@@ -191,5 +195,39 @@ public class CheckinServiceImpl implements CheckinService {
         }
         log.info("重建签到 Bitmap: month={}, records={}, keys={}", month, rows.size(), touchedKeys.size());
         return rows.size();
+    }
+
+    @Override
+    public CheckinResultDTO checkinForCurrentStudent() {
+        return checkin(authUtil.currentStudentId());
+    }
+
+    @Override
+    public CheckinCalendarVO calendarForCurrentStudent(String month) {
+        Long stuId = authUtil.currentStudentId();
+        return calendar(stuId, parseMonth(month));
+    }
+
+    @Override
+    public int streakForCurrentStudent() {
+        return streak(authUtil.currentStudentId());
+    }
+
+    @Override
+    public int rebuildForCurrentTeacher(String month) {
+        authUtil.requireTeacher();
+        return rebuild(parseMonth(month));
+    }
+
+    private YearMonth parseMonth(String month) {
+        if (month == null || month.isBlank()) {
+            return YearMonth.now();
+        }
+        try {
+            return YearMonth.parse(month);
+        } catch (DateTimeParseException e) {
+            log.warn("日期参数格式错误: month={}, message={}", month, e.getMessage());
+            throw new BusinessException(400, "month 格式应为 YYYY-MM");
+        }
     }
 }

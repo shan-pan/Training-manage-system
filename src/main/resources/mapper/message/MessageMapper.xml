@@ -89,14 +89,14 @@
           )
     </update>
 
-    <select id="summaryByStudent" resultType="java.util.Map">
+    <select id="summaryByStudent" resultType="com.company.training.modules.message.vo.MessageSummaryVO">
         SELECT role AS type, COUNT(1) AS count
         FROM message_system
         WHERE stu_id = #{stuId} AND status = 0 AND deleted = 0
         GROUP BY role
     </select>
 
-    <select id="summaryByTeacher" resultType="java.util.Map">
+    <select id="summaryByTeacher" resultType="com.company.training.modules.message.vo.MessageSummaryVO">
         SELECT role AS type, COUNT(1) AS count
         FROM message_system
         WHERE tea_id = #{teaId} AND status = 0 AND deleted = 0

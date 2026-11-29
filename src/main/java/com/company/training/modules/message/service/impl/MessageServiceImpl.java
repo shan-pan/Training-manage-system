@@ -1,7 +1,10 @@
 package com.company.training.modules.message.service.impl;
 
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.web.BusinessException;
 import com.company.training.modules.message.entity.MessageSystem;
 import com.company.training.modules.message.service.MessageService;
+import com.company.training.modules.message.vo.MessageSummaryVO;
 import com.company.training.modules.student.entity.Student;
 import com.company.training.modules.teacher.entity.Teacher;
 import com.company.training.modules.auth.entity.User;
@@ -9,12 +12,13 @@ import com.company.training.modules.message.mapper.MessageMapper;
 import com.company.training.modules.student.mapper.StudentMapper;
 import com.company.training.modules.teacher.mapper.TeacherMapper;
 import com.company.training.modules.auth.mapper.UserMapper;
+import com.github.pagehelper.PageHelper;
+import com.github.pagehelper.PageInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * 站内信：message_system 唯一通知模型。
@@ -34,6 +38,8 @@ public class MessageServiceImpl implements MessageService {
     private StudentMapper studentMapper;
     @Autowired
     private TeacherMapper teacherMapper;
+    @Autowired
+    private AuthUtil authUtil;
 
     public void sendToStudent(Long stuId, Integer type, Long relevancyId, String content) {
         if (stuId == null) {
@@ -104,9 +110,64 @@ public class MessageServiceImpl implements MessageService {
         return messageMapper.logicalDelete(id, stuId, teaId);
     }
 
-    public List<Map<String, Object>> summary(Long stuId, Long teaId) {
+    public List<MessageSummaryVO> summary(Long stuId, Long teaId) {
         return stuId != null ? messageMapper.summaryByStudent(stuId)
                 : messageMapper.summaryByTeacher(teaId);
+    }
+
+    @Override
+    public PageInfo<MessageSystem> pageForCurrentUser(Integer pageNum, Integer pageSize,
+                                                      Integer type, Integer status) {
+        Identity identity = identity();
+        int page = pageNum != null && pageNum > 0 ? pageNum : 1;
+        int size = pageSize != null && pageSize > 0 ? pageSize : 20;
+        PageHelper.startPage(page, size);
+        List<MessageSystem> list = page(identity.stuId(), identity.teaId(), type, status);
+        return new PageInfo<>(list);
+    }
+
+    @Override
+    public long unreadCountForCurrentUser() {
+        Identity identity = identity();
+        return unreadCount(identity.stuId(), identity.teaId());
+    }
+
+    @Override
+    public List<MessageSummaryVO> summaryForCurrentUser() {
+        Identity identity = identity();
+        return summary(identity.stuId(), identity.teaId());
+    }
+
+    @Override
+    public boolean markReadForCurrentUser(Long id) {
+        Identity identity = identity();
+        return markRead(id, identity.stuId(), identity.teaId()) > 0;
+    }
+
+    @Override
+    public int markAllReadForCurrentUser() {
+        Identity identity = identity();
+        return markAllRead(identity.stuId(), identity.teaId());
+    }
+
+    @Override
+    public boolean deleteForCurrentUser(Long id) {
+        Identity identity = identity();
+        return delete(id, identity.stuId(), identity.teaId()) > 0;
+    }
+
+    private Identity identity() {
+        User user = authUtil.currentUser();
+        if (user.getRole() != null && user.getRole() == 1) {
+            return new Identity(authUtil.currentStudentId(), null);
+        }
+        if (user.getRole() != null && user.getRole() == 0) {
+            return new Identity(null, authUtil.currentTeacherId());
+        }
+        throw new BusinessException(403, "当前账号不支持消息中心");
+    }
+
+    private record Identity(Long stuId, Long teaId) {
     }
 
     private void fillCommon(MessageSystem message, Integer type, Long relevancyId, String content) {

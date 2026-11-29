@@ -1,5 +1,8 @@
 package com.company.training.modules.community.service.impl;
 import lombok.extern.slf4j.Slf4j;
+import com.company.training.common.util.AuthUtil;
+import com.company.training.common.web.BusinessException;
+import com.company.training.modules.community.dto.QuestionImagesDTO;
 import com.company.training.modules.community.entity.TopicQuestion;
 import com.company.training.modules.community.entity.TopicQuestionCollection;
 import com.company.training.modules.community.entity.TopicQuestionLike;
@@ -40,6 +43,9 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Autowired
     private MessageService messageService;
 
+    @Autowired
+    private AuthUtil authUtil;
+
     @Value("${file.upload-dir:uploads/img}")
     private String uploadDir;
     
@@ -65,11 +71,16 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
 
     @Override
     public TopicQuestion getTopicQuestionById(Long id) {
-        return topicQuestionMapper.selectByPrimaryKey(id);
+        TopicQuestion question = topicQuestionMapper.selectByPrimaryKey(id);
+        if (question == null) {
+            throw new BusinessException(404, "问题不存在");
+        }
+        return question;
     }
     
     @Override
     public List<TopicQuestion> getTopicQuestionByStudentId(Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         return topicQuestionMapper.selectByStudentId(stuId);
     }
     
@@ -81,6 +92,13 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void createTopicQuestion(TopicQuestion topicQuestion) {
+        authUtil.requireStudent();
+        Long stuId = authUtil.currentStudentId();
+        if (topicQuestion.getStuId() == null) {
+            topicQuestion.setStuId(stuId);
+        } else if (!stuId.equals(topicQuestion.getStuId())) {
+            throw new BusinessException(403, "只能发布自己的问题");
+        }
         topicQuestion.setCreateTime(new Date());
         topicQuestion.setUpdateTime(new Date());
         topicQuestion.setDeleted(0);
@@ -95,6 +113,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void updateTopicQuestion(TopicQuestion topicQuestion) {
+        requireQuestionOwner(topicQuestion.getId());
         topicQuestion.setUpdateTime(new Date());
         topicQuestionMapper.updateByPrimaryKey(topicQuestion);
         log.info("更新话题: id={}", topicQuestion.getId());
@@ -103,6 +122,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void deleteTopicQuestion(Long id) {
+        requireQuestionOwner(id);
         TopicQuestion topicQuestion = new TopicQuestion();
         topicQuestion.setId(id);
         topicQuestion.setDeleted(1);
@@ -114,6 +134,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void likeTopicQuestion(Long id, Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         // 检查是否已经点赞
         TopicQuestionLike existingLike = topicQuestionLikeMapper.selectByStuIdAndQId(stuId, id);
         
@@ -148,6 +169,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void collectTopicQuestion(Long id, Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
         // 检查是否已经收藏
         TopicQuestionCollection existingCollection = topicQuestionCollectionMapper.selectByStuIdAndQId(stuId, id);
         
@@ -194,6 +216,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void addQuestionImages(Long qId, List<String> urls) {
+        requireQuestionOwner(qId);
         if (urls == null || urls.isEmpty()) {
             return;
         }
@@ -207,6 +230,11 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void deleteQuestionImage(Long imageId) {
+        Long qId = getQuestionIdByImageId(imageId);
+        if (qId == null) {
+            throw new BusinessException(404, "图片不存在");
+        }
+        requireQuestionOwner(qId);
         String url = topicQuestionMapper.selectImageUrlById(imageId);
         topicQuestionMapper.logicalDeleteImage(imageId);
         if (url != null && !url.isBlank()) {
@@ -223,6 +251,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void adoptQuestion(Long id) {
+        authUtil.requireTeacher();
         TopicQuestion question = topicQuestionMapper.selectByPrimaryKey(id);
         if (question != null) {
             boolean firstAdopt = question.getHasAdopt() == null || question.getHasAdopt() != 1;
@@ -239,6 +268,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void cancelAdoptQuestion(Long id) {
+        authUtil.requireTeacher();
         TopicQuestion question = topicQuestionMapper.selectByPrimaryKey(id);
         if (question != null) {
             question.setHasAdopt(0);
@@ -251,6 +281,10 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void batchAdoptQuestions(List<Long> ids) {
+        authUtil.requireTeacher();
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException("请提供要采纳的问题ID列表");
+        }
         for (Long id : ids) {
             adoptQuestion(id);
         }
@@ -260,6 +294,7 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
     @Override
     @Transactional
     public void rejectQuestion(Long id) {
+        authUtil.requireTeacher();
         TopicQuestion question = topicQuestionMapper.selectByPrimaryKey(id);
         if (question != null) {
             boolean firstReject = question.getHasAdopt() == null || question.getHasAdopt() != 2;
@@ -270,6 +305,55 @@ public class TopicQuestionServiceImpl implements TopicQuestionService {
                 log.info("驳回话题: id={}, stuId={}", id, question.getStuId());
                 messageService.sendToStudent(question.getStuId(), 3, id, "你的问题已被驳回");
             }
+        }
+    }
+
+    @Override
+    public boolean getCollectStatus(Long qId, Long stuId) {
+        authUtil.requireSelfOrTeacher(stuId);
+        TopicQuestionCollection collection = topicQuestionCollectionMapper.selectByStuIdAndQId(stuId, qId);
+        return collection != null && collection.getCollection() != null && collection.getCollection() == 1;
+    }
+
+    @Override
+    public PageInfo<TopicQuestion> getMyCollectedQuestionsPage(Integer pageNum, Integer pageSize) {
+        Long stuId = authUtil.currentStudentId();
+        int page = pageNum != null && pageNum > 0 ? pageNum : 1;
+        int size = pageSize != null && pageSize > 0 ? pageSize : 10;
+        PageHelper.startPage(page, size);
+        return new PageInfo<>(topicQuestionCollectionMapper.selectCollectedQuestions(stuId));
+    }
+
+    @Override
+    public List<String> addQuestionImagesForCurrentUser(Long qId, QuestionImagesDTO dto) {
+        requireQuestionOwner(qId);
+        List<String> urls = new java.util.ArrayList<>();
+        if (dto.getUrls() != null) {
+            for (Object item : dto.getUrls()) {
+                if (item != null) {
+                    urls.add(item.toString());
+                }
+            }
+        }
+        if (dto.getUrl() != null && !dto.getUrl().isBlank()) {
+            urls.add(dto.getUrl());
+        }
+        if (urls.isEmpty()) {
+            throw new BusinessException("请提供图片 URL");
+        }
+        addQuestionImages(qId, urls);
+        return getQuestionImages(qId);
+    }
+
+    private void requireQuestionOwner(Long questionId) {
+        authUtil.requireStudent();
+        TopicQuestion question = topicQuestionMapper.selectByPrimaryKey(questionId);
+        if (question == null) {
+            throw new BusinessException(404, "问题不存在");
+        }
+        Long stuId = authUtil.currentStudentId();
+        if (question.getStuId() == null || !stuId.equals(question.getStuId())) {
+            throw new BusinessException(403, "只能操作自己的问题");
         }
     }
 }

@@ -1,57 +1,34 @@
 package com.company.training.modules.order.controller;
 
-import lombok.extern.slf4j.Slf4j;
-import com.company.training.common.security.AuthUtil;
-import com.company.training.modules.order.entity.StudentOrder;
-import com.company.training.modules.order.entity.StudentOrderDetail;
 import com.company.training.common.web.Result;
-import com.company.training.common.web.BusinessException;
-import com.company.training.modules.order.mapper.StudentOrderMapper;
-import com.github.pagehelper.PageHelper;
+import com.company.training.modules.order.dto.OrderQueryDTO;
+import com.company.training.modules.order.service.StudentOrderService;
+import com.company.training.modules.order.vo.OrderDetailVO;
+import com.company.training.modules.order.vo.OrderSummaryVO;
 import com.github.pagehelper.PageInfo;
-import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 教师端订单查询。
  */
-@Slf4j
 @RestController
 @RequestMapping("/api/order")
 public class OrderAdminController {
 
-    private final StudentOrderMapper orderMapper;
-    private final AuthUtil authUtil;
-
-    public OrderAdminController(StudentOrderMapper orderMapper, AuthUtil authUtil) {
-        this.orderMapper = orderMapper;
-        this.authUtil = authUtil;
-    }
+    @Autowired
+    private StudentOrderService orderService;
 
     @GetMapping("/list")
-    public Result<PageInfo<Map<String, Object>>> list(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam(required = false) Integer status,
-            @RequestParam(required = false) Long stuId,
-            HttpServletRequest request) {
-        authUtil.requireTeacher(request);
-        PageHelper.startPage(pageNum, pageSize);
-        List<Map<String, Object>> list = orderMapper.selectOrderPage(status, stuId);
-        return Result.success(new PageInfo<>(list));
+    public Result<PageInfo<OrderSummaryVO>> list(OrderQueryDTO query) {
+        return Result.success(orderService.pageForTeacher(query));
     }
 
     @GetMapping("/{id}")
-    public Result<Map<String, Object>> detail(@PathVariable Long id, HttpServletRequest request) {
-        authUtil.requireTeacher(request);
-        StudentOrder order = orderMapper.selectByOrderId(id);
-        if (order == null) {
-            throw new BusinessException(404, "订单不存在");
-        }
-        List<StudentOrderDetail> details = orderMapper.selectOrderDetailsByOrderId(id);
-        return Result.success(Map.of("order", order, "details", details));
+    public Result<OrderDetailVO> detail(@PathVariable Long id) {
+        return Result.success(orderService.getOrderDetail(id));
     }
 }

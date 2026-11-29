@@ -1,17 +1,22 @@
 package com.company.training.modules.interaction.controller;
 
-import lombok.extern.slf4j.Slf4j;
-import com.company.training.common.security.AuthUtil;
 import com.company.training.common.web.Result;
 import com.company.training.modules.interaction.service.StudentCourseCollectionService;
-import jakarta.servlet.http.HttpServletRequest;
+import com.company.training.modules.interaction.vo.CourseCollectionVO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 提供课程收藏接口。
  */
-@Slf4j
 @RestController
 @RequestMapping("/api/student/collection")
 public class StudentCourseCollectionController {
@@ -19,53 +24,33 @@ public class StudentCourseCollectionController {
     @Autowired
     private StudentCourseCollectionService collectionService;
 
-    @Autowired
-    private AuthUtil authUtil;
-
-    /**
-     * 添加收藏
-     */
+    /** 添加收藏 */
     @PostMapping("/add")
-    public Result addCollection(@RequestParam Long stuId, @RequestParam Long couId,
-                                HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return collectionService.addCollection(stuId, couId);
+    public Result<String> addCollection(@RequestParam Long couId) {
+        return Result.success(collectionService.addCollection(couId));
     }
 
-    /**
-     * 取消收藏
-     */
+    /** 取消收藏 */
     @DeleteMapping("/remove")
-    public Result removeCollection(@RequestParam Long stuId, @RequestParam Long couId,
-                                   HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return collectionService.removeCollection(stuId, couId);
+    public Result<String> removeCollection(@RequestParam Long couId) {
+        return Result.success(collectionService.removeCollection(couId));
     }
 
-    /**
-     * 获取学生的收藏列表
-     */
+    /** 获取学生的收藏列表 */
     @GetMapping("/list/{stuId}")
-    public Result getCollectionsByStuId(@PathVariable Long stuId, HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return collectionService.getCollectionsByStuId(stuId);
+    public Result<List<CourseCollectionVO>> getCollections(@PathVariable Long stuId) {
+        return Result.success(collectionService.getCollections(stuId));
     }
 
-    /**
-     * 检查收藏状态
-     */
+    /** 检查收藏状态 */
     @GetMapping("/check")
-    public Result checkCollectionStatus(@RequestParam Long stuId, @RequestParam Long couId,
-                                        HttpServletRequest request) {
-        authUtil.requireSelfOrTeacher(request, stuId);
-        return collectionService.checkCollectionStatus(stuId, couId);
+    public Result<Boolean> checkCollectionStatus(@RequestParam Long couId) {
+        return Result.success(collectionService.checkForCurrentStudent(couId));
     }
 
-    /**
-     * 获取课程收藏数量
-     */
+    /** 获取课程收藏数量 */
     @GetMapping("/count/{couId}")
-    public Result getCollectionCount(@PathVariable Long couId) {
-        return collectionService.getCollectionCountByCouId(couId);
+    public Result<Integer> getCollectionCount(@PathVariable Long couId) {
+        return Result.success(collectionService.getCollectionCountByCouId(couId));
     }
 }
