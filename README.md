@@ -80,8 +80,8 @@ Training-manage-system-backend-master/
 │   ├── TrainingApplication.java          # 启动类（MapperScan / 事务）
 │   ├── common/
 │   │   ├── config/                       # Security / Web(CORS、静态资源) / Redis / MyBatis
-│   │   ├── security/                     # JwtUtil、JwtAuthenticationFilter、AuthUtil
-│   │   ├── util/                         # 图片等工具类
+│   │   ├── filter/                       # JwtAuthenticationFilter
+│   │   ├── util/                         # AuthUtil、JwtUtil、UserContext
 │   │   └── web/                          # Result、BusinessException、GlobalExceptionHandler
 │   └── modules/
 │       ├── auth/                         # 登录、BCrypt、JWT 签发
@@ -148,16 +148,16 @@ mysql -utraining_db -p training_db < src/main/resources/db/data.sql
 
 ### 3. 关键配置
 
-| 配置项 | 默认值 | 说明 |
-| :--- | :--- | :--- |
-| `server.port` | `8080` | 后端端口 |
-| `spring.datasource.*` | `localhost:3306/training_db` | MySQL 连接 |
-| `spring.data.redis.*` | `localhost:6379`，密码 `200211` | 支持 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` 覆盖 |
-| `jwt.secret` / `jwt.expiration` | 固定密钥 / `86400000` | **生产环境务必替换密钥** |
-| `app.auth.enabled` | `true` | 全局 token 校验开关（默认开启） |
-| `app.checkin.*` | Bitmap 前缀、TTL 400 天、Redis 降级开关 | 签到 |
+| 配置项 | 默认值                                            | 说明 |
+| :--- |:-----------------------------------------------| :--- |
+| `server.port` | `8080`                                         | 后端端口 |
+| `spring.datasource.*` | `localhost:3306/training_db`                   | MySQL 连接 |
+| `spring.data.redis.*` | `localhost:6379`，密码 `123456`                   | 支持 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` 覆盖 |
+| `jwt.secret` / `jwt.expiration` | 固定密钥 / `86400000`                              | **生产环境务必替换密钥** |
+| `app.auth.enabled` | `true`                                         | 全局 token 校验开关（默认开启） |
+| `app.checkin.*` | Bitmap 前缀、TTL 400 天、Redis 降级开关                 | 签到 |
 | `file.upload.*` | `uploads/video`、`uploads/img`、`uploads/avatar` | 相对项目根目录 |
-| `spring.servlet.multipart.*` | 单文件 520MB | 视频上传上限 |
+| `spring.servlet.multipart.*` | 单文件 520MB                                      | 视频上传上限 |
 
 ### 4. 启动后端
 
